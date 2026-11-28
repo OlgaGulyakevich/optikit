@@ -6,7 +6,12 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
-- The README, `--help` and the npm description say what the tool is for, in the same words.
+- The README, `--help` and the npm description say what the tool is for, in the same words: what frameworks leave to you, and the defects it catches.
+- The README answers why to install it next to a framework, when not to, and how it differs from ffmpeg, sharp and svgo; it shows three defects with numbers and how to install it for CI.
+
+### Added
+
+- `LICENSE` with the MIT text; the package said MIT but shipped without it.
 
 ## [0.9.0] - 2026-11-04
 

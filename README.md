@@ -14,17 +14,15 @@
 </picture>
 </p>
 
-**Turns the files clients send into files a site can ship, and fixes the defects you'd otherwise find in production.** A command-line tool for frontend developers: images, video, video posters, loading placeholders, OG images, favicons, SVG, and icons centred by their visual weight. It runs in your terminal, in CI or through a coding agent, and adds no code to your bundle.
+**Covers what frameworks leave to you: video, posters, favicons, SVG, icons. Catches defects before production.** A command-line tool for frontend developers. It runs in your terminal, in CI or through a coding agent, and adds no code to your bundle.
 
 Built to automate what I kept doing by hand on my own projects.
 
-One tool, one flow: point it at a file or folder, get web-ready output in a separate directory. Source files are never modified.
-
 ```bash
-optikit img ./assets --out ./public/img      # → WebP (+ @1x/@2x), structure mirrored
-optikit video compress hero.mp4 --max 3mb    # → web-sized mp4 under 3 MB
+optikit img ./assets --out ./public/img      # → WebP and AVIF (+ @1x/@2x), structure mirrored
+optikit video compress hero.mp4 --max 3mb    # → web-sized mp4 under 3 MB, plays from the first bytes
+optikit video check ./public/video           # → exit 1 on a clip that would wait for a full download
 optikit favicon logo.svg                     # → full favicon set + <link> snippet
-optikit placeholder ./public/posters         # → placeholders.json: tiny inline images + ratios
 optikit icon audit ./icons                   # → which icons look off-centre, and by how much
 ```
 
@@ -34,6 +32,45 @@ optikit icon audit ./icons                   # → which icons look off-centre, 
 | --- | --- | --- |
 | `img --avif` | 2.35 MB `@2x` PNG photo | **83 KB** WebP · **53 KB** AVIF, 96% and 98% smaller |
 | `video compress` | 19 MB 4K clip | **0.96 MB** default · **2.9 MB** with `--max 3mb` |
+
+## Why use it
+
+1. **It covers what the framework leaves to you.** Next.js and Astro optimize the images that go through their image component. Video, posters, favicons, SVG, icons, files in `public/` and CSS backgrounds stay yours to prepare. One CLI does all of it, in place of five tools and the ffmpeg flags you look up every time.
+2. **It checks, it does not only compress.** `video check` fails the build on a clip that cannot start before it fully downloads. On a fast connection you never notice it; on a phone your visitors do. Commands also check their own output: an icon fix that would cut the drawing off fails instead of reporting success.
+3. **A coding agent can run it.** Plain commands, one readable line per bad flag, and exit codes a build script can trust.
+
+**When you don't need it:** for images that go through `next/image` or Astro's `<Image>`. The framework already makes WebP, AVIF and `srcset` there, so keep using it.
+
+### Next to your framework
+
+| Task | Next.js / Astro | optikit |
+| --- | --- | --- |
+| Images through the image component: WebP, AVIF, sizes, `srcset` | yes | `img` can, but you don't need it here |
+| Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, `@1x/@2x` |
+| Loading placeholder | Next: a tiny blur for static imports | `placeholder`: an eighth-size image you can still recognise, for any image or video poster |
+| OG image from a photo | Next draws one from JSX code | `og`: crops the photo to 1200×630 |
+| Favicon set | you supply each file, the framework adds the `<link>` tags | `favicon`: every size, `.ico`, manifest and an opaque iOS icon from one SVG |
+| Video: compress, convert | no | `video compress`, `video convert` |
+| Video that starts before it fully downloads | no | `video faststart` fixes it, `video check` fails the build |
+| Poster frame for `<video>` | no | `video poster`: the sharpest well-exposed frame, or a contact sheet to choose from |
+| Icons that look centred | no | `icon audit`, by centre of gravity |
+| File names from clients (Cyrillic, spaces, `#`) | no | `--web-names` |
+
+### Next to single tools
+
+| Tool | What it does | What optikit adds on top |
+| --- | --- | --- |
+| ffmpeg | anything with video, if you know the flags | presets, faststart on every encode, a 2-pass size budget, posters, a check for CI |
+| sharp | the image engine optikit uses | the `@1x/@2x` pack, an AVIF quality that looks like the WebP beside it, phone photos upright by default, safe file names |
+| svgo | optimizes SVG | removes scripts and event handlers by default, which svgo leaves in |
+
+### Three defects it catches
+
+**A clip with its index at the end.** In: an mp4 exported with ffmpeg defaults, its index (`moov`) at 1404 KB of 1406. Out: `video faststart` moves the index to the front without re-encoding, and `video check` fails the build if such a clip slips through. Would have broken: on a phone, the first play waits for the whole file.
+
+**A portrait photo from a phone.** In: a JPEG stored landscape, with an EXIF tag that says "turn 90°". Out: upright WebP, AVIF and JPEG. Would have broken: encoders drop the tag without turning the pixels, so the photo lies on its side, and in a `<picture>` only the browsers that pick AVIF show it upright.
+
+**A letter saved two ways.** In: `Отзыв.mp4` from a Mac, where `й` can be stored as `и` plus a separate mark. Out: `--web-names` gives `otzyv.mp4`. Would have broken: the name in your code looks the same and the server returns 404.
 
 ## Requirements
 
@@ -46,6 +83,20 @@ optikit icon audit ./icons                   # → which icons look off-centre, 
 npm install -g @gulyakevich/optikit
 # or run once, without installing:
 npx @gulyakevich/optikit --help
+```
+
+In a project, to run it in CI or before a build, add it as a dev dependency. Nothing from it reaches your bundle:
+
+```bash
+npm install -D @gulyakevich/optikit
+```
+
+```json
+{
+  "scripts": {
+    "prebuild": "optikit video check public/video"
+  }
+}
 ```
 
 ## Commands
@@ -340,7 +391,7 @@ Ideas for later (not yet implemented):
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
 
 ## Author
 

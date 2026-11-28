@@ -1,7 +1,7 @@
 {
   "name": "@gulyakevich/optikit",
   "version": "0.9.0",
-  "description": "Frontend CLI that turns the files clients send into files a site can ship: images, video, posters, favicons, SVG, icons. Runs in your terminal, in CI or through a coding agent. Adds no code to your bundle.",
+  "description": "Frontend CLI that covers what frameworks leave to you: video, posters, favicons, SVG, icons, images outside the image component. Catches defects before production. Runs in your terminal, in CI or through a coding agent.",
   "type": "module",
   "bin": {
     "optikit": "dist/cli.js"

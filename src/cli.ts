@@ -31,7 +31,7 @@ const program = new Command();
 program
   .name('optikit')
   .description(
-    "Turn the files clients send into files a site can ship, and fix the defects you'd otherwise find in production.",
+    'Cover what frameworks leave to you (video, posters, favicons, SVG, icons) and catch defects before production.',
   )
   .version(version, '-v, --version', 'output the current version');
 
