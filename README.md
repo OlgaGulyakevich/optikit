@@ -138,6 +138,14 @@ Every command writes to `--out` (default `optimized/`) and leaves the sources as
 
 ## How it works
 
+```bash
+optikit video compress hero.mov --max 8mb   # mp4 under 8 MB, plays at once
+optikit video check public/video            # exit 1 if a clip waits to load
+optikit favicon logo.svg --out public       # every size, .ico, manifest
+optikit img ./assets --avif                 # WebP, AVIF, @1x and @2x
+optikit icon audit ./icons --fix            # icons centred by visual weight
+```
+
 - Sources are never changed. Output mirrors the input inside `--out`, and a second run skips its own output.
 - Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
 - TypeScript strict, four engines (sharp, ffmpeg, svgo, png-to-ico) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md).
