@@ -2,7 +2,9 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
-## [Unreleased]
+## [0.11.0] - 2026-11-28
+
+0.10.0 was tagged but not published to npm; this release includes it.
 
 ### Added
 
@@ -11,6 +13,10 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Changed
 
 - **Vertical clips are capped at 1080p too.** The ceiling of `compress` and of the presets applied to the width only, so a vertical 2160×4096 phone clip came out 1920×3640 and 15.5 MB. It now caps the longer side: 1012×1920 and 5.3 MB. `--max-width` still caps the width. Posters and placeholders follow the same ceiling, so a poster matches its clip pixel for pixel.
+
+### Added (docs)
+
+- Five decisions recorded in `docs/decisions/`, and a run with and without optikit in the README.
 
 ### Fixed
 
