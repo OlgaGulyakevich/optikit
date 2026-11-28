@@ -1,3 +1,4 @@
+import type { Ceiling } from '../../tools/ffmpeg.tool.js';
 import { VIDEO_PRESETS, type PresetName } from './video.presets.js';
 
 /** Validated video flags fed into the resolver. */
@@ -12,14 +13,14 @@ export interface VideoFlags {
 export interface VideoDefaults {
   /** CRF used when neither `--crf` nor a preset provides one. */
   crf: number;
-  /** Width cap used when neither `--max-width` nor a preset provides one. */
-  maxWidth?: number;
+  /** Long-side cap used when neither `--max-width` nor a preset provides one. */
+  maxSide?: number;
 }
 
 /** Final settings an ffmpeg job is built from (output is always mp4). */
 export interface ResolvedVideo {
   crf: number;
-  maxWidth?: number;
+  ceiling?: Ceiling;
   mute: boolean;
 }
 
@@ -28,10 +29,13 @@ export interface ResolvedVideo {
  * Precedence: explicit flag → preset → default.
  */
 export const resolveVideoConfig = (flags: VideoFlags, defaults: VideoDefaults): ResolvedVideo => {
-  const presetWidth = flags.preset ? VIDEO_PRESETS[flags.preset].maxWidth : undefined;
-  return {
-    crf: flags.crf ?? defaults.crf,
-    maxWidth: flags.maxWidth ?? presetWidth ?? defaults.maxWidth,
-    mute: flags.mute,
-  };
+  const longSide = flags.preset ? VIDEO_PRESETS[flags.preset].maxSide : defaults.maxSide;
+  // An explicit --max-width is the person's choice of width; a preset or default is a "p" ceiling.
+  const ceiling: Ceiling | undefined =
+    flags.maxWidth !== undefined
+      ? { side: 'width', px: flags.maxWidth }
+      : longSide === undefined
+        ? undefined
+        : { side: 'long', px: longSide };
+  return { crf: flags.crf ?? defaults.crf, ...(ceiling === undefined ? {} : { ceiling }), mute: flags.mute };
 };

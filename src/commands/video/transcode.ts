@@ -42,7 +42,7 @@ export const transcodeVideos = async (
       output,
       crf: resolved.crf,
       mute: resolved.mute,
-      ...(resolved.maxWidth === undefined ? {} : { maxWidth: resolved.maxWidth }),
+      ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
     };
 
     await ensureDir(dirname(output));

@@ -76,8 +76,8 @@ export const posterSchema = z
       .optional(),
     /** Write this many good frames from across the clip + a contact sheet, to pick by eye. */
     candidates: z.coerce.number().int().min(2).max(12).optional(),
-    /** Width cap; matches `compress`'s 1080p default so poster and clip line up. */
-    maxWidth: z.coerce.number().int().positive().default(1920),
+    /** Width cap. Omitted: the long side is capped at 1920, as `compress` does, so poster and clip line up. */
+    maxWidth: z.coerce.number().int().positive().optional(),
     /** WebP quality (1–100). */
     quality: z.coerce.number().int().min(1).max(100).default(80),
     /** Also add an inline placeholder and aspect ratio for each poster to placeholders.json. */

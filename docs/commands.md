@@ -233,12 +233,12 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 
 ## Presets (video resolution ceilings)
 
-| Preset | Max width | Resolution |
-| --- | --- | --- |
-| `mobile` | 1280 px | 720p |
-| `desktop` | 1920 px | 1080p |
+| Preset | Long side at most | Wide clip | Vertical clip |
+| --- | --- | --- | --- |
+| `mobile` | 1280 px | 1280×720 | 720×1280 |
+| `desktop` (and the default of `compress`) | 1920 px | 1920×1080 | 1080×1920 |
 
-Height is derived from the source aspect ratio; never upscaled.
+The ceiling is on the longer side, so a vertical phone clip is capped as a wide one is. The other side follows the aspect ratio, both sides come out even (H.264 needs it), and nothing is upscaled. `--max-width` caps the width instead, when you want a width.
 
 ## Output behaviour
 

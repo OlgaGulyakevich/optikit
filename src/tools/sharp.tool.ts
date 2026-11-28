@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import type { Tool, ToolResult } from '../core/tool.js';
+import type { Ceiling } from './ffmpeg.tool.js';
 import { aspectRatioOf, placeholderWidthFor, type Placeholder } from '../utils/placeholder.js';
 
 /** Output formats the sharp engine can produce in optikit. */
@@ -90,16 +91,37 @@ export const renderRgba = async (input: string, side: number): Promise<Uint8Arra
 };
 
 /**
- * Encode an in-memory image to WebP at `output`, capped at `maxWidth` (never upscaled).
- * Returns the size written, for the `width` and `height` of the `<video>` it serves.
+ * The size ffmpeg gives a frame under a ceiling: the capped side rounded down to an even number,
+ * the other side scaled and rounded to the nearest even one (its `-2`). A poster sized this way
+ * matches the clip `compress` writes, pixel for pixel.
+ */
+export const scaledSize = (
+  { width, height }: { width: number; height: number },
+  ceiling: Ceiling,
+): { width: number; height: number } => {
+  const evenDown = (n: number) => Math.trunc(n / 2) * 2;
+  const evenNearest = (n: number) => Math.round(n / 2) * 2;
+  if (ceiling.side === 'width' || width >= height) {
+    const w = evenDown(Math.min(width, ceiling.px));
+    return { width: w, height: evenNearest((height * w) / width) };
+  }
+  const h = evenDown(Math.min(height, ceiling.px));
+  return { width: evenNearest((width * h) / height), height: h };
+};
+
+/**
+ * Encode an in-memory image to WebP at `output`, within `ceiling` (never upscaled). Returns the
+ * size written, for the `width` and `height` of the `<video>` it serves.
  */
 export const saveWebp = async (
   image: Buffer,
   output: string,
-  { maxWidth, quality }: { maxWidth: number; quality: number },
+  { ceiling, quality }: { ceiling: Ceiling; quality: number },
 ): Promise<{ width: number; height: number }> => {
-  const { width, height } = await sharp(image)
-    .resize({ width: maxWidth, withoutEnlargement: true })
+  const { autoOrient: frame } = await sharp(image).metadata();
+  const size = scaledSize(frame, ceiling);
+  const { width, height } = await sharp(image, { autoOrient: true })
+    .resize({ ...size, fit: 'fill' })
     .webp({ quality })
     .toFile(output);
   return { width, height };
@@ -107,15 +129,15 @@ export const saveWebp = async (
 
 /**
  * Encode a frame as an inline WebP placeholder plus its aspect ratio. Without a chosen
- * `width` it is an eighth of the poster, counted after the same `maxWidth` cap.
+ * `width` it is an eighth of the poster, counted after the same ceiling.
  */
 export const encodePlaceholder = async (
   image: Buffer,
-  { maxWidth, quality, width }: { maxWidth: number; quality: number; width?: number },
+  { ceiling, quality, width }: { ceiling: Ceiling; quality: number; width?: number },
 ): Promise<Placeholder> => {
   const { autoOrient: frame } = await sharp(image).metadata();
   const small = await sharp(image, { autoOrient: true })
-    .resize({ width: width ?? placeholderWidthFor(Math.min(frame.width, maxWidth)), withoutEnlargement: true })
+    .resize({ width: width ?? placeholderWidthFor(scaledSize(frame, ceiling).width), withoutEnlargement: true })
     .webp({ quality, effort: 6 })
     .toBuffer();
   return {

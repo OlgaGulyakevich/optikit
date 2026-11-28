@@ -1,6 +1,6 @@
 import { basename, dirname, extname, join, relative } from 'node:path';
 import type { Command as Program } from 'commander';
-import { extractFrame, probeDuration, sampleGrayFrames } from '../../tools/ffmpeg.tool.js';
+import { extractFrame, probeDuration, sampleGrayFrames, type Ceiling } from '../../tools/ffmpeg.tool.js';
 import { encodePlaceholder, saveContactSheet, saveWebp } from '../../tools/sharp.tool.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
@@ -26,6 +26,10 @@ import { PLACEHOLDER_FILE, placeholderPath, readPlaceholders, writePlaceholders 
 import { posterSchema, type PosterConfig } from './video.schema.js';
 import { collectVideos } from './transcode.js';
 
+/** A poster sized like the clip compress writes: an explicit --max-width, else 1080p on the long side. */
+const ceilingOf = (config: PosterConfig): Ceiling =>
+  config.maxWidth === undefined ? { side: 'long', px: 1920 } : { side: 'width', px: config.maxWidth };
+
 /** Frames sampled for automatic choice. */
 const SAMPLES = 12;
 /** Side frames are scored at — enough to tell blur from detail, cheap to scan. */
@@ -44,9 +48,9 @@ const scoreClip = async (input: string, duration: number, count: number): Promis
 /** The entry for a saved poster, or nothing when `--placeholder` is off. */
 const placeholderEntry = async (image: Buffer, poster: string, config: PosterConfig): Promise<PlaceholderFile> => {
   if (!config.placeholder) return {};
-  const { maxWidth, placeholderWidth: width } = config;
+  const { placeholderWidth: width } = config;
   const entry = await encodePlaceholder(image, {
-    maxWidth,
+    ceiling: ceilingOf(config),
     quality: PLACEHOLDER_QUALITY,
     ...(width === undefined ? {} : { width }),
   });
@@ -61,7 +65,7 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
   const stem = basename(input, extname(input));
   const dir = join(config.out, relative(base, dirname(input)));
   const target = (suffix: string) => outputPath(config.out, join(dir, `${stem}${suffix}`), config.webNames);
-  const encode = { maxWidth: config.maxWidth, quality: config.quality };
+  const encode = { ceiling: ceilingOf(config), quality: config.quality };
 
   await ensureDir(dirname(target('-poster.webp')));
   const duration = await probeDuration(input);
@@ -146,7 +150,7 @@ export const registerPoster = (video: Program): void => {
     .description('Pick a poster frame (sharp, well-exposed) and save it as WebP.')
     .option('--at <time>', 'use the frame at this time: 4.2 | 00:04.2 | 00:00:04.2')
     .option('--candidates <n>', 'save n good frames from across the clip + a contact sheet (2–12)')
-    .option('--max-width <px>', 'cap poster width (default: 1920, matches compress)')
+    .option('--max-width <px>', 'cap poster width (default: the long side at 1920, as compress)')
     .option('-q, --quality <n>', 'WebP quality 1–100 (default: 80)')
     .option('--placeholder', `also write ${PLACEHOLDER_FILE}: an inline image and aspect ratio per poster`)
     .option('--placeholder-width <px>', 'placeholder width 8–512 (default: an eighth of the poster)')

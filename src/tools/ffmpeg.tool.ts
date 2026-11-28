@@ -2,11 +2,17 @@ import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import type { Tool, ToolResult } from '../core/tool.js';
 
+/**
+ * A resolution ceiling. `width` caps the width (an explicit `--max-width`); `long` caps the
+ * longer side, so a vertical clip gets the same "1080p" as a wide one: 1080×1920, not 1920×3640.
+ */
+export type Ceiling = { side: 'width'; px: number } | { side: 'long'; px: number };
+
 interface FfmpegBase {
   input: string;
   output: string;
-  /** Cap output width to this many px (keeps aspect, never upscales). */
-  maxWidth?: number;
+  /** Keep the frame within this ceiling (aspect kept, never upscaled). */
+  ceiling?: Ceiling;
   /** Drop the audio track. */
   mute?: boolean;
 }
@@ -41,8 +47,21 @@ export type FfmpegJob = CrfJob | BitrateJob | RemuxJob;
  */
 const FASTSTART = ['-movflags', '+faststart'];
 
-const scaleArgs = (job: FfmpegBase): string[] =>
-  job.maxWidth === undefined ? [] : ['-vf', `scale=min(iw\\,${job.maxWidth}):-2`];
+/**
+ * The ffmpeg scale filter for a ceiling. Sides are rounded down to even numbers, because
+ * H.264 in yuv420p refuses an odd width or height; `-2` keeps the other side even too.
+ */
+export const scaleFilter = (ceiling: Ceiling | undefined): string | undefined => {
+  if (ceiling === undefined) return undefined;
+  const capped = (side: 'iw' | 'ih') => `trunc(min(${side}\\,${ceiling.px})/2)*2`;
+  if (ceiling.side === 'width') return `scale=${capped('iw')}:-2`;
+  return `scale=if(gte(iw\\,ih)\\,${capped('iw')}\\,-2):if(gte(iw\\,ih)\\,-2\\,${capped('ih')})`;
+};
+
+const scaleArgs = (job: FfmpegBase): string[] => {
+  const filter = scaleFilter(job.ceiling);
+  return filter === undefined ? [] : ['-vf', filter];
+};
 
 const audioArgs = (job: FfmpegBase): string[] => (job.mute ? ['-an'] : ['-c:a', 'aac']);
 

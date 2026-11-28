@@ -17,12 +17,12 @@ import { compressSchema } from './video.schema.js';
 import { collectVideos, transcodeVideos } from './transcode.js';
 
 /** Default web ceiling when neither a preset nor --max-width is given (1080p). */
-const WEB_MAX_WIDTH = 1920;
+const WEB_MAX_SIDE = 1920;
 
 /** Run `compress`: CRF by default, or 2-pass to a hard size budget with `--max`. */
 export const runCompress = async (raw: unknown): Promise<void> => {
   const config = compressSchema.parse(raw); // runtime boundary: unknown → CompressConfig
-  const resolved = resolveVideoConfig(config, { crf: 28, maxWidth: WEB_MAX_WIDTH });
+  const resolved = resolveVideoConfig(config, { crf: 28, maxSide: WEB_MAX_SIDE });
 
   const files = await collectVideos(config.input, config.out);
   if (files.length === 0) {
@@ -57,7 +57,7 @@ export const runCompress = async (raw: unknown): Promise<void> => {
       output,
       videoBitrate,
       mute: resolved.mute,
-      ...(resolved.maxWidth === undefined ? {} : { maxWidth: resolved.maxWidth }),
+      ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
     };
 
     await ensureDir(dirname(output));

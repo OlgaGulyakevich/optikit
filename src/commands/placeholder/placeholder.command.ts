@@ -4,6 +4,7 @@ import type { CliCommand } from '../../core/command.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { collectInputs } from '../../core/file.service.js';
 import { logger } from '../../core/logger.js';
+import type { Ceiling } from '../../tools/ffmpeg.tool.js';
 import { encodePlaceholder } from '../../tools/sharp.tool.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { PLACEHOLDER_QUALITY, mergePlaceholders, placeholderKey } from '../../utils/placeholder.js';
@@ -13,7 +14,7 @@ import { placeholderConfigSchema } from './placeholder.schema.js';
 /** Includes WebP and AVIF: the images a page already serves are the ones that need this. */
 const IMAGE = /\.(png|jpe?g|webp|avif)$/i;
 /** Same ceiling as posters: an eighth of a 6K photo would be far too heavy to inline. */
-const MAX_WIDTH = 1920;
+const CEILING: Ceiling = { side: 'long', px: 1920 };
 
 /**
  * `placeholder` — images you already have → placeholders.json: a tiny inline image
@@ -51,7 +52,7 @@ export const placeholderCommand: CliCommand = {
 
     const failed = await runBatch(files, (file) => file, async (file) => {
       const entry = await encodePlaceholder(await readFile(file), {
-        maxWidth: MAX_WIDTH,
+        ceiling: CEILING,
         quality: PLACEHOLDER_QUALITY,
         ...(width === undefined ? {} : { width }),
       });

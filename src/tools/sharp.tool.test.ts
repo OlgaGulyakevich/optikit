@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SharpTool, encodePlaceholder, renderRgba } from './sharp.tool.js';
+import { SharpTool, encodePlaceholder, renderRgba, saveWebp, scaledSize } from './sharp.tool.js';
 
 const frame = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: '#c8ff00' } }).png().toBuffer();
@@ -14,7 +14,7 @@ const decodedSize = async (dataUrl: string) => {
   return { width, height };
 };
 
-const options = { maxWidth: 1920, quality: 40 };
+const options = { ceiling: { side: 'long', px: 1920 }, quality: 40 } as const;
 
 describe('encodePlaceholder', () => {
   it('inlines a WebP an eighth of the poster wide', async () => {
@@ -32,6 +32,12 @@ describe('encodePlaceholder', () => {
   it('lets --placeholder-width choose a size', async () => {
     const { placeholder } = await encodePlaceholder(await frame(1080, 1920), { ...options, width: 32 });
     expect((await decodedSize(placeholder)).width).toBe(32);
+  });
+
+  // A vertical frame: the long side is the height, so the poster is 960 wide, and the eighth 120.
+  it('counts the eighth from a tall frame capped on its long side', async () => {
+    const { placeholder } = await encodePlaceholder(await frame(1080, 2160), options);
+    expect((await decodedSize(placeholder)).width).toBe(120);
   });
 
   it('never enlarges a frame smaller than the requested width', async () => {
@@ -118,9 +124,49 @@ describe('a phone photo tagged to be rotated', () => {
   });
 
   it('gives a placeholder with the ratio and direction a person sees', async () => {
-    const { placeholder, aspectRatio } = await encodePlaceholder(await readFile(photo), { maxWidth: 1920, quality: 40 });
+    const { placeholder, aspectRatio } = await encodePlaceholder(await readFile(photo), { ceiling: { side: 'long', px: 1920 }, quality: 40 });
     expect(aspectRatio).toBe(0.5);
     const image = Buffer.from(placeholder.split(',')[1] ?? '', 'base64');
     expect(await look(image)).toEqual({ width: 25, height: 50, redOnTop: true });
+  });
+});
+
+describe('saveWebp', () => {
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'optikit-poster-'));
+  });
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('caps a tall frame on its height, to match the clip compress writes', async () => {
+    const output = join(dir, 'tall.webp');
+    expect(await saveWebp(await frame(1080, 2160), output, { ceiling: { side: 'long', px: 1920 }, quality: 80 })).toEqual({ width: 960, height: 1920 });
+  });
+
+  it('caps the width when the person asked for a width', async () => {
+    const output = join(dir, 'width.webp');
+    expect(await saveWebp(await frame(1080, 2160), output, { ceiling: { side: 'width', px: 540 }, quality: 80 })).toEqual({ width: 540, height: 1080 });
+  });
+
+  it('never enlarges a small frame', async () => {
+    const output = join(dir, 'small.webp');
+    expect(await saveWebp(await frame(320, 180), output, { ceiling: { side: 'long', px: 1920 }, quality: 80 })).toEqual({ width: 320, height: 180 });
+  });
+});
+
+// Expected sizes are what ffmpeg wrote for the same clips, so a poster matches its video.
+describe('scaledSize', () => {
+  it('gives a tall 4K frame the size ffmpeg gave the clip: 1012×1920', () => {
+    expect(scaledSize({ width: 2160, height: 4096 }, { side: 'long', px: 1920 })).toEqual({ width: 1012, height: 1920 });
+  });
+
+  it('evens an odd frame below the ceiling, as ffmpeg did: 577×321 → 576×320', () => {
+    expect(scaledSize({ width: 577, height: 321 }, { side: 'long', px: 1920 })).toEqual({ width: 576, height: 320 });
+  });
+
+  it('caps the width when asked: 2160×4096 at 720 wide → 720×1366', () => {
+    expect(scaledSize({ width: 2160, height: 4096 }, { side: 'width', px: 720 })).toEqual({ width: 720, height: 1366 });
   });
 });
