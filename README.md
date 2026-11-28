@@ -101,6 +101,31 @@ npm install -D @gulyakevich/optikit
 
 ## With a coding agent
 
+Paste this to your coding agent:
+
+```text
+Set up optikit in this project.
+
+1. Check that Node 22 or later is installed.
+2. Install @gulyakevich/optikit as a dev dependency with this project's
+   package manager. If an install policy (a minimum release age, for one)
+   blocks it, stop and ask me. Do not change the policy.
+3. If the project has video, run `ffmpeg -version` and tell me if it is missing.
+4. Run `npx optikit skill --install <your folder of skills>`
+   (for Claude Code: ~/.claude/skills).
+5. Add to AGENTS.md or CLAUDE.md of this project: "Images outside the
+   framework's image component, video, posters, favicons and SVG go through
+   optikit. How: the optikit skill."
+6. List the files in this project that optikit would prepare, and ask me
+   before you run anything.
+```
+
+Then ask in your own words:
+
+- "Turn the images in `public/` into WebP and AVIF, with `@2x`."
+- "Make a poster for every `<video>` and add `video check` to the build."
+- "Find the icons that look off-centre and fix them."
+
 optikit comes with two skills, one job each: `optikit` prepares files for a site and puts video behind a check, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
 
 ```bash
