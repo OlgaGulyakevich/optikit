@@ -18,12 +18,115 @@
 
 Built to automate what I kept doing by hand on my own projects.
 
+## Why use this?
+
+1. **It covers what the framework leaves to you.** Next.js and Astro optimize the images that go through their image component. Video, posters, favicons, SVG, icons, files in `public/` and CSS backgrounds stay yours to prepare. One CLI does all of it, in place of five tools and the ffmpeg flags you look up every time.
+2. **It checks, it does not only compress.** `video check` fails the build on a clip that cannot start before it fully downloads. On a fast connection you never notice it; on a phone your visitors do. Commands also check their own output: an icon fix that would cut the drawing off fails instead of reporting success.
+3. **A coding agent can run it.** Plain commands, one readable line per bad flag, and exit codes a build script can trust.
+
+**When you don't need it:** for images that go through `next/image` or Astro's `<Image>`. The framework already makes WebP, AVIF and `srcset` there, so keep using it.
+
+### Three defects it catches
+
+**A clip with its index at the end.** In: an mp4 exported with ffmpeg defaults, its index (`moov`) at 1404 KB of 1406. Out: `video faststart` moves the index to the front without re-encoding, and `video check` fails the build if such a clip slips through. Would have broken: on a phone, the first play waits for the whole file.
+
+**A portrait photo from a phone.** In: a JPEG stored landscape, with an EXIF tag that says "turn 90°". Out: upright WebP, AVIF and JPEG. Would have broken: encoders drop the tag without turning the pixels, so the photo lies on its side, and in a `<picture>` only the browsers that pick AVIF show it upright.
+
+**A letter saved two ways.** In: `Zürich.mp4` from a Mac, where `ü` can be stored as `u` plus a separate mark. Out: `--web-names` gives `zuerich.mp4`. Would have broken: the name in your code looks the same and the server returns 404.
+
+## Quick start
+
+Paste this to your coding agent:
+
+```text
+Set up optikit in this project.
+
+1. Check that Node 22 or later is installed.
+2. Install @gulyakevich/optikit as a dev dependency with this project's
+   package manager. If an install policy (a minimum release age, for one)
+   blocks it, stop and ask me. Do not change the policy.
+3. If the project has video, run `ffmpeg -version` and tell me if it is missing.
+4. Run `npx --no -- optikit skill --install <your folder of skills>`
+   (for Claude Code: ~/.claude/skills). Keep `--no`: it stops npx from
+   downloading, and the bare name `optikit` on npm is another package.
+5. Add to AGENTS.md or CLAUDE.md of this project: "Images outside the
+   framework's image component, video, posters, favicons and SVG go through
+   optikit. How: the optikit skills."
+6. List the files in this project that optikit would prepare, and ask me
+   before you run anything.
+```
+
+Then ask in your own words:
+
+- "Turn the images in `public/` into WebP and AVIF, with `@2x`."
+- "Make a poster for every `<video>` and add `video check` to the build."
+- "Find the icons that look off-centre and fix them."
+
+### By hand
+
 ```bash
-optikit img ./assets --out ./public/img      # → WebP and AVIF (+ @1x/@2x), structure mirrored
-optikit video compress hero.mp4 --max 3mb    # → web-sized mp4 under 3 MB, plays from the first bytes
-optikit video check ./public/video           # → exit 1 on a clip that would wait for a full download
-optikit favicon logo.svg                     # → full favicon set + <link> snippet
-optikit icon audit ./icons                   # → which icons look off-centre, and by how much
+npm install -g @gulyakevich/optikit
+# or run once, without installing:
+npx @gulyakevich/optikit --help
+```
+
+In a project, to run it in CI or before a build, add it as a dev dependency. Nothing from it reaches your bundle:
+
+```bash
+npm install -D @gulyakevich/optikit
+```
+
+```json
+{
+  "scripts": {
+    "prebuild": "optikit video check public/video"
+  }
+}
+```
+
+### Skills for your agent
+
+optikit comes with three skills, one job each, so an agent calls the one the task needs: `optikit` prepares images, favicons, SVG and placeholders for a site, `optikit-video` prepares video and puts it behind a check in the build, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
+
+```bash
+optikit skill --install ~/.claude/skills       # installed globally
+npx --no -- optikit skill --install ~/.claude/skills   # installed in the project; --no never downloads
+```
+
+It writes thin skills that read their instructions from the installed version, so they never drift from it when you update. `optikit skill <name>` prints the instructions themselves. A skill folder you wrote yourself, or a link, is left as it is.
+
+### Requirements
+
+- **Node.js ≥ 22**
+- **ffmpeg** in your `PATH`, **only** for `video convert`, `compress`, `faststart` and `poster` (`ffmpeg -version` to check; macOS: `brew install ffmpeg`). Everything else, including `video check`, needs nothing beyond the npm install.
+
+## Usage
+
+### Get images ready for a site
+
+```bash
+optikit img ./assets --out ./public/img --avif     # WebP and AVIF; @1x and @2x from name@2x.png
+optikit favicon logo.svg --out ./public            # every size, .ico, manifest, <link> snippet
+optikit og cover.jpg                               # a 1200×630 share image
+optikit svg ./icons --out ./public/icons           # smaller, scripts removed
+optikit placeholder ./public/img --out ./src/data  # placeholders.json for images that load lazily
+```
+
+Add `--web-names` when the files come from people: names in any script, with spaces or `#`, become safe for a URL.
+
+### Put video on a page
+
+```bash
+optikit video compress hero.mov --max 8mb     # web mp4 under 8 MB that plays from the first bytes
+optikit video poster hero.mp4 --candidates 6  # six good frames and a contact sheet to choose from
+optikit video check public/video              # exit 1 on a clip that waits for a full download
+```
+
+### Make icons look centred
+
+```bash
+optikit icon audit ./icons         # which icons look off, and by how much
+optikit icon audit ./icons --fix   # corrected copies, half the correction by default
 ```
 
 **Real numbers** (from the bundled `samples/`, default settings):
@@ -33,13 +136,59 @@ optikit icon audit ./icons                   # → which icons look off-centre, 
 | `img --avif` | 2.35 MB `@2x` PNG photo | **83 KB** WebP · **53 KB** AVIF, 96% and 98% smaller |
 | `video compress` | 19 MB 4K clip | **0.96 MB** default · **2.9 MB** with `--max 3mb` |
 
-## Why use it
+## How it works
 
-1. **It covers what the framework leaves to you.** Next.js and Astro optimize the images that go through their image component. Video, posters, favicons, SVG, icons, files in `public/` and CSS backgrounds stay yours to prepare. One CLI does all of it, in place of five tools and the ffmpeg flags you look up every time.
-2. **It checks, it does not only compress.** `video check` fails the build on a clip that cannot start before it fully downloads. On a fast connection you never notice it; on a phone your visitors do. Commands also check their own output: an icon fix that would cut the drawing off fails instead of reporting success.
-3. **A coding agent can run it.** Plain commands, one readable line per bad flag, and exit codes a build script can trust.
+Every command reads a file, a folder or a glob, writes to `--out`, and checks what it wrote before it reports it.
 
-**When you don't need it:** for images that go through `next/image` or Astro's `<Image>`. The framework already makes WebP, AVIF and `srcset` there, so keep using it.
+- **Sources are never modified.** Output goes to `--out` (default `optimized/`), mirroring the input's structure, ready to drop into your project.
+- **keep-smaller:** for same-format re-encodes (SVG, `@2x` originals), if the optimized file isn't smaller than the source, the original is kept, so optimizing never makes a file worse.
+- **Phone photos stay upright.** The EXIF rotation tag is applied before encoding, because encoders drop it without turning the pixels.
+- **One bad file does not stop the batch.** It is named, the rest still run, and the command exits 1 at the end.
+- **Safe to re-run.** A directory run skips the `--out` folder when it sits inside the input, so a second `optikit img .` does not process the first run's files.
+
+#### `--web-names`: safe file names, any language
+
+Every command that writes files (except `favicon`, whose names are fixed) takes `--web-names`:
+
+```text
+Crème brûlée.jpg           → creme-brulee.jpg
+Präsentation Zürich.mov    → praesentation-zuerich.mov
+Case#2 FINAL.svg           → case-2-final.svg
+Café Menü/Brot Wähe.svg    → cafe-menue/brot-waehe.svg
+hero@2x.png                → hero@2x.png   (already fine, unchanged)
+```
+
+A name that looks fine can still break on the web, and not only in Cyrillic:
+
+- **one letter, two encodings**: `ü`, `ä`, `é` can be stored as one character or as a letter plus a separate mark. They look identical and differ byte for byte, so a link that reads right returns 404;
+- **case**: `Hero.MP4` and `hero.mp4` are one file on macOS/Windows, two on a Linux server;
+- **`#`, `?`, `%`, `&`, spaces, brackets**: `case#2.mp4` is a link to `case`.
+
+Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Czech, Polish, Nordic…, via [`@sindresorhus/transliterate`](https://github.com/sindresorhus/transliterate)), lowercase, everything but `a–z 0–9 . _ - @` → `-`. Folders are renamed too; `@1x`/`@2x` survive. If two inputs would end up with the same name (`Zürich.mp4` and `zuerich.mp4`), the command stops **before** writing anything and lists the pairs. Off by default, so existing output names never change.
+
+### Inside
+
+TypeScript (`strict` + `noUncheckedIndexedAccess`), ESM, Node 22. Four engines (**sharp**, **ffmpeg** via `spawn`, **svgo**, **png-to-ico**) sit behind a single `Tool<Job>` contract (Strategy), resolved by a small Factory and driven by a uniform Command layer. Argv is validated at the boundary with **Zod**; pure logic (naming, bitrate, presets) is covered by **Vitest**.
+
+See [docs/architecture.md](docs/architecture.md) for the full design: layers, type contracts and data flow.
+
+### Quality & Engineering
+
+- **TypeScript strict:** `strict` + `noUncheckedIndexedAccess`, ESM, no `any` in the codebase.
+- **Validated at the boundary:** every command's argv goes through a **Zod** schema before any work starts, so bad input fails fast with a readable message instead of deep inside sharp/ffmpeg.
+- **Tested where it matters:** Vitest on the logic: output naming (`@1x`/`@2x` rules), input paths (parentheses, brackets, Cyrillic, the output folder), EXIF rotation, 2-pass bitrate math, human size parsing (`3mb`), preset resolution, MP4 atom walking (incl. 64-bit sizes), centre-of-mass maths (a triangle balances at 1/3 of its height), poster frame scoring and timecodes, web names (incl. both encodings of one letter and name collisions), and the argv schemas. Sharp runs for real where pixels are the result: favicon corners, placeholders, phone photos, optical centring. ffmpeg stays out of the tests, because CI doesn't have it.
+- **CI on every push and PR:** `lint → test → build` on Node 22, plus the input-path tests on Windows (GitHub Actions).
+- **Publish gate:** `prepublishOnly` re-runs lint + tests + build, so a broken build can't reach npm.
+- **Safe by design:** sources are never modified; **keep-smaller** means an "optimized" file is discarded if it isn't actually smaller than the original.
+
+## What it doesn't do
+
+- It does not replace the framework's image component. Images that go through `next/image` or Astro's `<Image>` already get WebP, AVIF and `srcset`.
+- It writes files; the markup is yours. It makes `@1x` and `@2x`, not a ladder of widths for `srcset`.
+- No GIF and no JPEG XL. A GIF animation belongs in a `<video>`; JPEG XL would need an external encoder, and wins only for old JPEGs without an original.
+- Video needs ffmpeg on the machine; images, SVG, favicons and `video check` do not.
+
+## Other approaches
 
 ### Next to your framework
 
@@ -63,76 +212,6 @@ optikit icon audit ./icons                   # → which icons look off-centre, 
 | ffmpeg | anything with video, if you know the flags | presets, faststart on every encode, a 2-pass size budget, posters, a check for CI |
 | sharp | the image engine optikit uses | the `@1x/@2x` pack, an AVIF quality that looks like the WebP beside it, phone photos upright by default, safe file names |
 | svgo | optimizes SVG | removes scripts and event handlers by default, which svgo leaves in |
-
-### Three defects it catches
-
-**A clip with its index at the end.** In: an mp4 exported with ffmpeg defaults, its index (`moov`) at 1404 KB of 1406. Out: `video faststart` moves the index to the front without re-encoding, and `video check` fails the build if such a clip slips through. Would have broken: on a phone, the first play waits for the whole file.
-
-**A portrait photo from a phone.** In: a JPEG stored landscape, with an EXIF tag that says "turn 90°". Out: upright WebP, AVIF and JPEG. Would have broken: encoders drop the tag without turning the pixels, so the photo lies on its side, and in a `<picture>` only the browsers that pick AVIF show it upright.
-
-**A letter saved two ways.** In: `Отзыв.mp4` from a Mac, where `й` can be stored as `и` plus a separate mark. Out: `--web-names` gives `otzyv.mp4`. Would have broken: the name in your code looks the same and the server returns 404.
-
-## Requirements
-
-- **Node.js ≥ 22**
-- **ffmpeg** in your `PATH`, **only** for `video convert`, `compress`, `faststart` and `poster` (`ffmpeg -version` to check; macOS: `brew install ffmpeg`). Everything else, including `video check`, needs nothing beyond the npm install.
-
-## Install
-
-```bash
-npm install -g @gulyakevich/optikit
-# or run once, without installing:
-npx @gulyakevich/optikit --help
-```
-
-In a project, to run it in CI or before a build, add it as a dev dependency. Nothing from it reaches your bundle:
-
-```bash
-npm install -D @gulyakevich/optikit
-```
-
-```json
-{
-  "scripts": {
-    "prebuild": "optikit video check public/video"
-  }
-}
-```
-
-## With a coding agent
-
-Paste this to your coding agent:
-
-```text
-Set up optikit in this project.
-
-1. Check that Node 22 or later is installed.
-2. Install @gulyakevich/optikit as a dev dependency with this project's
-   package manager. If an install policy (a minimum release age, for one)
-   blocks it, stop and ask me. Do not change the policy.
-3. If the project has video, run `ffmpeg -version` and tell me if it is missing.
-4. Run `npx optikit skill --install <your folder of skills>`
-   (for Claude Code: ~/.claude/skills).
-5. Add to AGENTS.md or CLAUDE.md of this project: "Images outside the
-   framework's image component, video, posters, favicons and SVG go through
-   optikit. How: the optikit skill."
-6. List the files in this project that optikit would prepare, and ask me
-   before you run anything.
-```
-
-Then ask in your own words:
-
-- "Turn the images in `public/` into WebP and AVIF, with `@2x`."
-- "Make a poster for every `<video>` and add `video check` to the build."
-- "Find the icons that look off-centre and fix them."
-
-optikit comes with three skills, one job each, so an agent calls the one the task needs: `optikit` prepares images, favicons, SVG and placeholders for a site, `optikit-video` prepares video and puts it behind a check in the build, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
-
-```bash
-optikit skill --install ~/.claude/skills
-```
-
-It writes thin skills that read their instructions from the installed version, so they never drift from it when you update. `optikit skill <name>` prints the instructions themselves. A skill folder you wrote yourself, or a link, is left as it is.
 
 ## Commands
 
@@ -323,11 +402,11 @@ Writes the same `placeholders.json` as `video poster --placeholder`, from PNG, J
 - Everything inlined lands in the page's HTML, so on a long list check the total the command prints.
 - A later run keeps the other entries, and a `placeholders.json` that optikit did not write stops the command and stays untouched.
 
-## Icon finishing
+### Icon finishing
 
 Not about file size, about geometry. These commands fix what the browser gets right by the ruler and the eye still reads as wrong.
 
-### `icon audit`: optical centring
+#### `icon audit`: optical centring
 
 ```bash
 optikit icon audit ./icons                       # report only
@@ -365,7 +444,7 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 - **Illustrations with decorative strokes** (rays, sparks): report only.
 - **Sets already aligned by their authors** (Lucide, Phosphor, SF Symbols): don't fix, or you correct them twice.
 
-## Presets (video resolution ceilings)
+### Presets (video resolution ceilings)
 
 | Preset | Max width | Resolution |
 | --- | --- | --- |
@@ -373,49 +452,6 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 | `desktop` | 1920 px | 1080p |
 
 Height is derived from the source aspect ratio; never upscaled.
-
-## Output behaviour
-
-- **Sources are never modified.** Output goes to `--out` (default `optimized/`), mirroring the input's structure, ready to drop into your project.
-- **keep-smaller:** for same-format re-encodes (SVG, `@2x` originals), if the optimized file isn't smaller than the source, the original is kept, so optimizing never makes a file worse.
-- **Phone photos stay upright.** The EXIF rotation tag is applied before encoding, because encoders drop it without turning the pixels.
-- **One bad file does not stop the batch.** It is named, the rest still run, and the command exits 1 at the end.
-- **Safe to re-run.** A directory run skips the `--out` folder when it sits inside the input, so a second `optikit img .` does not process the first run's files.
-
-### `--web-names`: safe file names, any language
-
-Every command that writes files (except `favicon`, whose names are fixed) takes `--web-names`:
-
-```text
-Отзыв кофе (2).MP4         → otzyv-kofe-2.mp4
-Präsentation Zürich.mov    → praesentation-zuerich.mov
-Case#2 FINAL.svg           → case-2-final.svg
-Иконки UI/Лого Ёлка.svg    → ikonki-ui/logo-yolka.svg
-hero@2x.png                → hero@2x.png   (already fine, unchanged)
-```
-
-A name that looks fine can still break on the web, and not only in Cyrillic:
-
-- **one letter, two encodings**: `й`, `ä`, `é` can be stored as one character or as a letter plus a separate mark. They look identical and differ byte for byte, so a link that reads right returns 404;
-- **case**: `Hero.MP4` and `hero.mp4` are one file on macOS/Windows, two on a Linux server;
-- **`#`, `?`, `%`, `&`, spaces, brackets**: `case#2.mp4` is a link to `case`.
-
-Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Czech, Polish, Nordic…, via [`@sindresorhus/transliterate`](https://github.com/sindresorhus/transliterate)), lowercase, everything but `a–z 0–9 . _ - @` → `-`. Folders are renamed too; `@1x`/`@2x` survive. If two inputs would end up with the same name (`Отзыв.mp4` and `otzyv.mp4`), the command stops **before** writing anything and lists the pairs. Off by default, so existing output names never change.
-
-## Under the hood
-
-TypeScript (`strict` + `noUncheckedIndexedAccess`), ESM, Node 22. Four engines (**sharp**, **ffmpeg** via `spawn`, **svgo**, **png-to-ico**) sit behind a single `Tool<Job>` contract (Strategy), resolved by a small Factory and driven by a uniform Command layer. Argv is validated at the boundary with **Zod**; pure logic (naming, bitrate, presets) is covered by **Vitest**.
-
-See [docs/architecture.md](docs/architecture.md) for the full design: layers, type contracts and data flow.
-
-## Quality & Engineering
-
-- **TypeScript strict:** `strict` + `noUncheckedIndexedAccess`, ESM, no `any` in the codebase.
-- **Validated at the boundary:** every command's argv goes through a **Zod** schema before any work starts, so bad input fails fast with a readable message instead of deep inside sharp/ffmpeg.
-- **Tested where it matters:** Vitest on the logic: output naming (`@1x`/`@2x` rules), input paths (parentheses, brackets, Cyrillic, the output folder), EXIF rotation, 2-pass bitrate math, human size parsing (`3mb`), preset resolution, MP4 atom walking (incl. 64-bit sizes), centre-of-mass maths (a triangle balances at 1/3 of its height), poster frame scoring and timecodes, web names (incl. both encodings of one letter and name collisions), and the argv schemas. Sharp runs for real where pixels are the result: favicon corners, placeholders, phone photos, optical centring. ffmpeg stays out of the tests, because CI doesn't have it.
-- **CI on every push and PR:** `lint → test → build` on Node 22, plus the input-path tests on Windows (GitHub Actions).
-- **Publish gate:** `prepublishOnly` re-runs lint + tests + build, so a broken build can't reach npm.
-- **Safe by design:** sources are never modified; **keep-smaller** means an "optimized" file is discarded if it isn't actually smaller than the original.
 
 ## Roadmap
 
