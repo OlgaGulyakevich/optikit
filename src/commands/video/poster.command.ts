@@ -100,7 +100,9 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
 
   const sheet = target('-posters.jpg');
   await saveContactSheet(tiles, sheet, { columns: 3, tileWidth: 360 });
-  logger.info(`Contact sheet: ${sheet}. Keep the candidate you like, or re-run with --at <time>.`);
+  logger.info(
+    `Contact sheet: ${sheet}. Keep the one you like and rename it to ${basename(target('-poster.webp'))}, or re-run with --at <time>; then delete the other candidates.`,
+  );
   return {};
 };
 

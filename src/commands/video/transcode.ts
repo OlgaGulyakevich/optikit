@@ -1,7 +1,9 @@
+import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import type { FfmpegJob } from '../../tools/ffmpeg.tool.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
+import { describeShrink } from '../../utils/file-size.js';
 import { logger } from '../../core/logger.js';
 import { collectInputs, ensureDir } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
@@ -45,7 +47,8 @@ export const transcodeVideos = async (
 
     await ensureDir(dirname(output));
     await tool.run(job);
-    logger.success(output);
+    const [before, after] = await Promise.all([stat(input), stat(output)]);
+    logger.success(`${output} (${describeShrink(before.size, after.size)})`);
   });
   assertNoFailures(failed, files.length);
 };
