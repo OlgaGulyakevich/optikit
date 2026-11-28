@@ -2,20 +2,22 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
-## [Unreleased]
+## [0.10.0] - 2026-11-28
 
 ### Changed
 
 - Node 24 or later is required (was 22). Node 22 leaves support on 30 April 2027; CI runs on 24.
 - The README, `--help` and the npm description say what the tool is for, in the same words: what frameworks leave to you, and the defects it catches.
-- The README answers why to install it next to a framework, when not to, and how it differs from ffmpeg, sharp and svgo; it shows three defects with numbers and how to install it for CI.
+- The README answers why to install it next to a framework, when not to, and how it differs from ffmpeg, sharp and svgo; it shows three defects with numbers and how to install it for CI. The full reference of flags moved to `docs/commands.md`.
+- The fix that `video check` suggests now includes `--out`, so the repaired clip lands in the folder the page serves.
 
 ### Added
 
 - Three skills for coding agents, one job each: `optikit` prepares images, favicons, SVG and placeholders, `optikit-video` prepares video and puts it behind a check in the build, `optikit-icons` centres icons by their visual weight. `optikit skill` lists them, `optikit skill <name>` prints one, and `optikit skill --install <folder of skills>` writes thin skills that read their instructions from the installed version, leaving a link or a skill someone else wrote as it is.
-- `video convert` and `video compress` print the size before and after ("3.41 MB → 494 KB, 86% smaller"), and the contact sheet of `video poster --candidates` says under which name to keep the chosen frame.
+- `video convert` and `video compress` print the size before and after ("3.41 MB → 494 KB, 86% smaller"), `video poster` prints the size of the poster for the `<video>`'s `width` and `height`, and the contact sheet of `--candidates` says under which name to keep the chosen frame.
 - A quick start in the README: a prompt that has a coding agent install optikit, connect the skills and note them in `AGENTS.md`, then three first tasks in plain words.
 - `LICENSE` with the MIT text; the package said MIT but shipped without it.
+- `.npmrc` refuses dependency versions younger than seven days, for work on optikit itself.
 
 ## [0.9.0] - 2026-11-04
 
