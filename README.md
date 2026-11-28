@@ -99,6 +99,16 @@ npm install -D @gulyakevich/optikit
 }
 ```
 
+## With a coding agent
+
+optikit comes with two skills, one job each: `optikit` prepares files for a site and puts video behind a check, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
+
+```bash
+optikit skill --install ~/.claude/skills
+```
+
+It writes thin skills that read their instructions from the installed version, so they never drift from it when you update. `optikit skill <name>` prints the instructions themselves. A skill folder you wrote yourself, or a link, is left as it is.
+
 ## Commands
 
 All commands take an **input** (file, directory, or glob) and write to `--out` (default `optimized/`), **mirroring the input's sub-folder structure**. A path is looked up on disk first, so `"Review (2).mp4"` and `"take [3].mp4"` work as they are.
