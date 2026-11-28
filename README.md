@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@gulyakevich/optikit?logo=npm&color=0A7EA4)](https://www.npmjs.com/package/@gulyakevich/optikit)
 [![CI](https://github.com/OlgaGulyakevich/optikit/actions/workflows/ci.yml/badge.svg)](https://github.com/OlgaGulyakevich/optikit/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/Node-%E2%89%A522-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/Node-%E2%89%A524-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 [![License MIT](https://img.shields.io/badge/License-MIT-blue)](#license)
@@ -70,7 +70,7 @@ Paste this to your coding agent:
 ```text
 Set up optikit in this project.
 
-1. Check that Node 22 or later is installed.
+1. Check that Node 24 or later is installed.
 2. Install @gulyakevich/optikit as a dev dependency with this project's
    package manager. If an install policy (a minimum release age, for one)
    blocks it, stop and ask me. Do not change the policy.
@@ -91,7 +91,7 @@ Then ask in your own words:
 - "Make a poster for every `<video>` and add `video check` to the build."
 - "Find the icons that look off-centre and fix them."
 
-Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on Node 22 or later.
+Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on Node 24 or later.
 
 <details>
 <summary><b>Install by hand, and update</b></summary>

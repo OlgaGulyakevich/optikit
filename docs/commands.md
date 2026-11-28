@@ -279,7 +279,7 @@ Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Cze
 
 ## Inside
 
-TypeScript (`strict` + `noUncheckedIndexedAccess`), ESM, Node 22. Four engines (**sharp**, **ffmpeg** via `spawn`, **svgo**, **png-to-ico**) sit behind a single `Tool<Job>` contract (Strategy), resolved by a small Factory and driven by a uniform Command layer. Argv is validated at the boundary with **Zod**; pure logic (naming, bitrate, presets) is covered by **Vitest**.
+TypeScript (`strict` + `noUncheckedIndexedAccess`), ESM, Node 24. Four engines (**sharp**, **ffmpeg** via `spawn`, **svgo**, **png-to-ico**) sit behind a single `Tool<Job>` contract (Strategy), resolved by a small Factory and driven by a uniform Command layer. Argv is validated at the boundary with **Zod**; pure logic (naming, bitrate, presets) is covered by **Vitest**.
 
 See [docs/architecture.md](architecture.md) for the full design: layers, type contracts and data flow.
 
@@ -288,6 +288,6 @@ See [docs/architecture.md](architecture.md) for the full design: layers, type co
 - **TypeScript strict:** `strict` + `noUncheckedIndexedAccess`, ESM, no `any` in the codebase.
 - **Validated at the boundary:** every command's argv goes through a **Zod** schema before any work starts, so bad input fails fast with a readable message instead of deep inside sharp/ffmpeg.
 - **Tested where it matters:** Vitest on the logic: output naming (`@1x`/`@2x` rules), input paths (parentheses, brackets, Cyrillic, the output folder), EXIF rotation, 2-pass bitrate math, human size parsing (`3mb`), preset resolution, MP4 atom walking (incl. 64-bit sizes), centre-of-mass maths (a triangle balances at 1/3 of its height), poster frame scoring and timecodes, web names (incl. both encodings of one letter and name collisions), and the argv schemas. Sharp runs for real where pixels are the result: favicon corners, placeholders, phone photos, optical centring. ffmpeg stays out of the tests, because CI doesn't have it.
-- **CI on every push and PR:** `lint → test → build` on Node 22, plus the input-path tests on Windows (GitHub Actions).
+- **CI on every push and PR:** `lint → test → build` on Node 24, plus the input-path tests on Windows (GitHub Actions).
 - **Publish gate:** `prepublishOnly` re-runs lint + tests + build, so a broken build can't reach npm.
 - **Safe by design:** sources are never modified; **keep-smaller** means an "optimized" file is discarded if it isn't actually smaller than the original.

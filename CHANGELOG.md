@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
+- Node 24 or later is required (was 22). Node 22 leaves support on 30 April 2027; CI runs on 24.
 - The README, `--help` and the npm description say what the tool is for, in the same words: what frameworks leave to you, and the defects it catches.
 - The README answers why to install it next to a framework, when not to, and how it differs from ffmpeg, sharp and svgo; it shows three defects with numbers and how to install it for CI.
 

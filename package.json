@@ -12,7 +12,10 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
+  },
+  "volta": {
+    "node": "24.22.1"
   },
   "scripts": {
     "dev": "tsx src/cli.ts",
