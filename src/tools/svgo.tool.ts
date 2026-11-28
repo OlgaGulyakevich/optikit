@@ -54,6 +54,35 @@ export function hasExecutableContent(svg: string): boolean {
   return EXECUTABLE.test(svg);
 }
 
+/** ARIA attributes whose value is a list of ids, such as `aria-labelledby="title desc"`. */
+const ARIA_ID_REFS = /\saria-(?:labelledby|describedby|details|controls|owns|flowto|activedescendant|errormessage)\s*=\s*(["'])(.*?)\1/gi;
+
+/** Every id an ARIA attribute in the SVG points to. */
+function ariaReferencedIds(svg: string): string[] {
+  return [...svg.matchAll(ARIA_ID_REFS)].flatMap((match) => (match[2] ?? '').split(/\s+/).filter(Boolean));
+}
+
+/**
+ * svgo's default preset, minus two things it does to accessibility.
+ *
+ * `removeUnknownsAndDefaults` drops every `role` (its `keepRoleAttr` is off by
+ * default), so `role="img"` disappears. `cleanupIds` follows `url(#…)` and
+ * `href` but not ARIA, so it strips the id off `<title id="t">` and leaves
+ * `aria-labelledby="t"` pointing at nothing. Both reach a page unnoticed.
+ */
+export function optimizeSvg(source: string, strip: boolean): string {
+  const preset = {
+    name: 'preset-default',
+    params: {
+      overrides: {
+        removeUnknownsAndDefaults: { keepRoleAttr: true },
+        cleanupIds: { preserve: ariaReferencedIds(source) },
+      },
+    },
+  } as const;
+  return optimize(source, { plugins: strip ? [preset, 'removeScripts'] : [preset] }).data;
+}
+
 /**
  * Strategy implementation for SVG (svgo).
  *
@@ -71,9 +100,7 @@ export class SvgoTool implements Tool<SvgoJob> {
 
     let data: string;
     try {
-      ({ data } = optimize(source, {
-        plugins: strip ? ['preset-default', 'removeScripts'] : ['preset-default'],
-      }));
+      data = optimizeSvg(source, strip);
     } catch (cause) {
       throw new SvgParseError(job.input, cause);
     }
