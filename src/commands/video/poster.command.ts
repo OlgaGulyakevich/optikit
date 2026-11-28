@@ -1,4 +1,5 @@
 import { basename, dirname, extname, join, relative } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import { extractFrame, probeDuration, sampleGrayFrames, type Ceiling } from '../../tools/ffmpeg.tool.js';
 import { encodePlaceholder, saveContactSheet, saveWebp } from '../../tools/sharp.tool.js';
@@ -122,7 +123,7 @@ export const runPoster = async (raw: unknown): Promise<void> => {
 
   const files = await collectVideos(config.input, config.out);
   if (files.length === 0) {
-    logger.warn(`No videos found for "${config.input}".`);
+    logger.warn(`No videos found for "${describeInput(config.input)}".`);
     return;
   }
 
@@ -146,7 +147,7 @@ export const runPoster = async (raw: unknown): Promise<void> => {
 /** Attach the `poster` subcommand to the `video` parent command. */
 export const registerPoster = (video: Program): void => {
   video
-    .command('poster <input>')
+    .command('poster <input...>')
     .description('Pick a poster frame (sharp, well-exposed) and save it as WebP.')
     .option('--at <time>', 'use the frame at this time: 4.2 | 00:04.2 | 00:00:04.2')
     .option('--candidates <n>', 'save n good frames from across the clip + a contact sheet (2–12)')
@@ -156,7 +157,7 @@ export const registerPoster = (video: Program): void => {
     .option('--placeholder-width <px>', 'placeholder width 8–512 (default: an eighth of the poster)')
     .option('-o, --out <dir>', 'output directory (default: optimized)')
     .option(...WEB_NAMES_OPTION)
-    .action(async (input: string, options: Record<string, unknown>) => {
+    .action(async (input: string[], options: Record<string, unknown>) => {
       await runPoster({ input, ...options });
     });
 };

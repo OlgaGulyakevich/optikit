@@ -1,4 +1,5 @@
 import { basename, dirname, join, relative } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { FfmpegJob } from '../../tools/ffmpeg.tool.js';
 import { createTool } from '../../core/tool.factory.js';
@@ -20,7 +21,7 @@ export const runFaststart = async (raw: unknown): Promise<void> => {
 
   const files = (await collectInputs(config.input, config.out)).filter((file) => MP4_FAMILY.test(file));
   if (files.length === 0) {
-    logger.warn(`No mp4/m4v/mov files found for "${config.input}".`);
+    logger.warn(`No mp4/m4v/mov files found for "${describeInput(config.input)}".`);
     return;
   }
 
@@ -54,11 +55,11 @@ export const runFaststart = async (raw: unknown): Promise<void> => {
 /** Attach the `faststart` subcommand to the `video` parent command. */
 export const registerFaststart = (video: Program): void => {
   video
-    .command('faststart <input>')
+    .command('faststart <input...>')
     .description('Move the mp4 index to the front without re-encoding (seconds, lossless).')
     .option('-o, --out <dir>', 'output directory (default: optimized)')
     .option(...WEB_NAMES_OPTION)
-    .action(async (input: string, options: Record<string, unknown>) => {
+    .action(async (input: string[], options: Record<string, unknown>) => {
       await runFaststart({ input, ...options });
     });
 };

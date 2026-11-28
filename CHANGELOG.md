@@ -10,6 +10,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Fixed
 
+- An unquoted glob failed: the shell expands `*.mp4` into many paths, and every command took one, so it stopped with "too many arguments". Every command but `favicon` now takes several inputs, each file found once.
 - A clip with an odd width or height failed to encode: H.264 in yuv420p needs even sides. Both sides are now rounded to even numbers.
 
 ## [0.10.0] - 2026-11-28

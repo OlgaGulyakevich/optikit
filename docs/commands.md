@@ -2,7 +2,7 @@
 
 The full reference: every command with its flags, defaults and why they are set that way. The [README](../README.md) has the short version.
 
-All commands take an **input** (file, directory, or glob) and write to `--out` (default `optimized/`), **mirroring the input's sub-folder structure**. A path is looked up on disk first, so `"Review (2).mp4"` and `"take [3].mp4"` work as they are.
+All commands take **one or more inputs** (files, directories or globs; an unquoted `*.mp4` works too, `favicon` takes one image) and write to `--out` (default `optimized/`), **mirroring the input's sub-folder structure**. A path is looked up on disk first, so `"Review (2).mp4"` and `"take [3].mp4"` work as they are.
 
 ## `img`: raster images → WebP and AVIF
 

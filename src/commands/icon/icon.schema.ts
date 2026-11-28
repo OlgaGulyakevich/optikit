@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { inputSchema } from '../../core/input.schema.js';
 
 /** Named strengths for `--amount`; any number in (0, 1] works too. */
 const AMOUNTS = { full: 1, half: 0.5 } as const;
@@ -6,7 +7,7 @@ const AMOUNTS = { full: 1, half: 0.5 } as const;
 /** Validated config for `icon audit` (argv boundary → AuditConfig). */
 export const auditSchema = z.object({
   /** Input file, directory, or glob. */
-  input: z.string().min(1),
+  input: inputSchema,
   /** Output directory for fixed copies; input sub-structure is mirrored under it. */
   out: z.string().default('optimized'),
   /** Write corrected copies. Off by default: the audit only reports. */

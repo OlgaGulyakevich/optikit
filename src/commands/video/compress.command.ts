@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { describeInput } from '../../core/input.schema.js';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import type { Command as Program } from 'commander';
 import type { FfmpegJob } from '../../tools/ffmpeg.tool.js';
@@ -26,7 +27,7 @@ export const runCompress = async (raw: unknown): Promise<void> => {
 
   const files = await collectVideos(config.input, config.out);
   if (files.length === 0) {
-    logger.warn(`No videos found for "${config.input}".`);
+    logger.warn(`No videos found for "${describeInput(config.input)}".`);
     return;
   }
 
@@ -73,7 +74,7 @@ export const runCompress = async (raw: unknown): Promise<void> => {
 /** Attach the `compress` subcommand to the `video` parent command. */
 export const registerCompress = (video: Program): void => {
   video
-    .command('compress <input>')
+    .command('compress <input...>')
     .description('Compress video to web mp4 (≤1080p by default; --max for a size budget).')
     .option('--preset <name>', 'resolution ceiling: mobile (≤1280/720p) | desktop (≤1920/1080p)')
     .option('--crf <n>', 'quality 0–51, lower = better (default: 28; ignored with --max)')
@@ -82,7 +83,7 @@ export const registerCompress = (video: Program): void => {
     .option('--mute', 'drop the audio track')
     .option(...WEB_NAMES_OPTION)
     .option('-o, --out <dir>', 'output directory (default: optimized)')
-    .action(async (input: string, options: Record<string, unknown>) => {
+    .action(async (input: string[], options: Record<string, unknown>) => {
       await runCompress({ input, ...options });
     });
 };

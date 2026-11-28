@@ -1,4 +1,5 @@
 import { basename, dirname, join, relative } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { SvgoJob } from '../../tools/svgo.tool.js';
 import { createTool } from '../../core/tool.factory.js';
@@ -55,7 +56,7 @@ export const runAudit = async (raw: unknown): Promise<void> => {
     file.toLowerCase().endsWith('.svg'),
   );
   if (files.length === 0) {
-    logger.warn(`No SVG files found for "${config.input}".`);
+    logger.warn(`No SVG files found for "${describeInput(config.input)}".`);
     return;
   }
 
@@ -192,7 +193,7 @@ Examples:
 /** Attach the `audit` subcommand to the `icon` parent command. */
 export const registerAudit = (icon: Program): void => {
   icon
-    .command('audit <input>')
+    .command('audit <input...>')
     .description('Find icons that look off-centre (ink vs bounding box); --fix shifts them.')
     .option('--fix', 'write corrected copies (default: report only)')
     .option('--amount <value>', 'correction strength: full | half | 0–1, e.g. 0.75 (default: half)')
@@ -201,7 +202,7 @@ export const registerAudit = (icon: Program): void => {
     .option('-o, --out <dir>', 'output directory for fixed copies (default: optimized)')
     .option(...WEB_NAMES_OPTION)
     .addHelpText('after', HELP_AFTER)
-    .action(async (input: string, options: Record<string, unknown>) => {
+    .action(async (input: string[], options: Record<string, unknown>) => {
       await runAudit({ input, ...options });
     });
 };

@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { inputSchema } from '../../core/input.schema.js';
 
 /** Validated config for the `svg` command (argv boundary → SvgConfig). */
 export const svgSchema = z.object({
   /** Input file, directory, or glob. */
-  input: z.string().min(1),
+  input: inputSchema,
   /** Output directory; input sub-structure is mirrored under it. */
   out: z.string().default('optimized'),
   /**

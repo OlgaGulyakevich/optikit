@@ -39,7 +39,7 @@ const nestedPath = (base: string, dir: string): string | undefined => {
 
 /**
  * Find files for `input`: a file, a directory (expanded recursively), or a glob
- * pattern. Sorted for deterministic, stable output.
+ * pattern; several of them at once, each file found once. Sorted for deterministic, stable output.
  *
  * The disk is asked first, because a real name can look like a pattern: `(1)` in
  * `a (1).mp4` is a glob group, so as a pattern it only matches `a 1.mp4`.
@@ -52,7 +52,11 @@ const nestedPath = (base: string, dir: string): string | undefined => {
  * folder usually does, and a second run would otherwise process the first one's
  * files into `optimized/optimized/`. A file named directly is always taken.
  */
-export const collectInputs = async (input: string, outDir?: string): Promise<string[]> => {
+export const collectInputs = async (input: string | readonly string[], outDir?: string): Promise<string[]> => {
+  if (typeof input !== 'string') {
+    const found = await Promise.all(input.map((one) => collectInputs(one, outDir)));
+    return [...new Set(found.flat())].sort();
+  }
   const onDisk = await stat(input).catch(() => undefined);
   const path = toPosixPath(normalize(input));
 

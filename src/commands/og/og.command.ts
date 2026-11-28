@@ -1,4 +1,5 @@
 import { dirname } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { createTool } from '../../core/tool.factory.js';
@@ -15,12 +16,12 @@ export const ogCommand: CliCommand = {
 
   register(program: Program): void {
     program
-      .command('og <input>')
+      .command('og <input...>')
       .description('Generate 1200×630 cover JPEGs for Open Graph (*-og.jpg).')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
       .option('-q, --quality <n>', 'JPEG quality 1–100 (default: 80)')
       .option(...WEB_NAMES_OPTION)
-      .action(async (input: string, options: Record<string, unknown>) => {
+      .action(async (input: string[], options: Record<string, unknown>) => {
         await ogCommand.run({ input, ...options });
       });
   },
@@ -38,7 +39,7 @@ export const ogCommand: CliCommand = {
     }).map((job) => ({ ...job, output: outputPath(config.out, job.output, config.webNames) }));
 
     if (jobs.length === 0) {
-      logger.warn(`No images found for "${config.input}".`);
+      logger.warn(`No images found for "${describeInput(config.input)}".`);
       return;
     }
 

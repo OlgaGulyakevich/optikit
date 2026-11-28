@@ -1,4 +1,5 @@
 import { dirname, extname } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { createTool } from '../../core/tool.factory.js';
@@ -15,7 +16,7 @@ export const imgCommand: CliCommand = {
 
   register(program: Program): void {
     program
-      .command('img <input>')
+      .command('img <input...>')
       .description('Optimize raster images to WebP, applying @1x/@2x retina rules.')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
       .option('-q, --quality <n>', 'encoding quality 1–100 (default: 85); AVIF uses the equivalent on its own scale')
@@ -23,7 +24,7 @@ export const imgCommand: CliCommand = {
       .option('--fast', 'AVIF: encode about twice as fast, photos 2–3% heavier')
       .option('--retina', 'treat plain images as @2x (emit @1x + @2x)')
       .option(...WEB_NAMES_OPTION)
-      .action(async (input: string, options: Record<string, unknown>) => {
+      .action(async (input: string[], options: Record<string, unknown>) => {
         await imgCommand.run({ input, ...options });
       });
   },
@@ -44,7 +45,7 @@ export const imgCommand: CliCommand = {
     }).map((job) => ({ ...job, output: outputPath(config.out, job.output, config.webNames) }));
 
     if (jobs.length === 0) {
-      logger.warn(`No images found for "${config.input}".`);
+      logger.warn(`No images found for "${describeInput(config.input)}".`);
       return;
     }
 

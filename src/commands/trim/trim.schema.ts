@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { inputSchema } from '../../core/input.schema.js';
 
 /** Validated config for the `trim` command (argv boundary → TrimConfig). */
 export const trimSchema = z.object({
   /** Input file, directory, or glob (PNG/WebP). */
-  input: z.string().min(1),
+  input: inputSchema,
   /** Output directory; input sub-structure is mirrored under it. */
   out: z.string().default('optimized'),
   /** Trim threshold — higher = more aggressive (kills Figma alpha "ghosts"). */

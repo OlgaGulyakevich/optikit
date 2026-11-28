@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
@@ -27,11 +28,11 @@ export const placeholderCommand: CliCommand = {
 
   register(program: Program): void {
     program
-      .command('placeholder <input>')
+      .command('placeholder <input...>')
       .description(`Write ${PLACEHOLDER_FILE}: an inline image and aspect ratio for each image.`)
       .option('--width <px>', 'placeholder width 8–512 (default: an eighth of the image)')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
-      .action(async (input: string, options: Record<string, unknown>) => {
+      .action(async (input: string[], options: Record<string, unknown>) => {
         await placeholderCommand.run({ input, ...options });
       });
   },
@@ -41,7 +42,7 @@ export const placeholderCommand: CliCommand = {
 
     const files = (await collectInputs(config.input, config.out)).filter((file) => IMAGE.test(file));
     if (files.length === 0) {
-      logger.warn(`No images found for "${config.input}".`);
+      logger.warn(`No images found for "${describeInput(config.input)}".`);
       return;
     }
 

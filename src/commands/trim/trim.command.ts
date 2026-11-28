@@ -1,4 +1,5 @@
 import { basename, dirname, extname, join, relative } from 'node:path';
+import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import type { SharpFormat, SharpJob } from '../../tools/sharp.tool.js';
@@ -21,12 +22,12 @@ export const trimCommand: CliCommand = {
 
   register(program: Program): void {
     program
-      .command('trim <input>')
+      .command('trim <input...>')
       .description('Trim transparent/empty padding from PNG & WebP images (sharp).')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
       .option('-t, --threshold <n>', 'trim aggressiveness 0–255 (default: 120)')
       .option(...WEB_NAMES_OPTION)
-      .action(async (input: string, options: Record<string, unknown>) => {
+      .action(async (input: string[], options: Record<string, unknown>) => {
         await trimCommand.run({ input, ...options });
       });
   },
@@ -36,7 +37,7 @@ export const trimCommand: CliCommand = {
 
     const files = (await collectInputs(config.input, config.out)).filter((file) => TRIMMABLE.test(file));
     if (files.length === 0) {
-      logger.warn(`No PNG/WebP files found for "${config.input}".`);
+      logger.warn(`No PNG/WebP files found for "${describeInput(config.input)}".`);
       return;
     }
 

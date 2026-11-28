@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { inputSchema } from '../../core/input.schema.js';
 import { parseTimecode } from '../../utils/frame-score.js';
 
 /** Fields shared by all `video` subcommands (validated on the argv boundary). */
 const videoBaseSchema = z.object({
   /** Input file, directory, or glob. */
-  input: z.string().min(1),
+  input: inputSchema,
   /** Output directory; input sub-structure is mirrored under it. */
   out: z.string().default('optimized'),
   /** Resolution-ceiling preset. */
@@ -38,7 +39,7 @@ export type CompressConfig = z.infer<typeof compressSchema>;
 /** `video faststart` — move the index to the front without re-encoding. */
 export const faststartSchema = z.object({
   /** Input file, directory, or glob. */
-  input: z.string().min(1),
+  input: inputSchema,
   /** Output directory; input sub-structure is mirrored under it. */
   out: z.string().default('optimized'),
   /** Rename outputs to safe web names (any language → latin, lowercase, no spaces). */
@@ -50,7 +51,7 @@ export type FaststartConfig = z.infer<typeof faststartSchema>;
 /** `video check` — report atom order; writes nothing. */
 export const checkSchema = z.object({
   /** Input file, directory, or glob. */
-  input: z.string().min(1),
+  input: inputSchema,
 });
 
 export type CheckConfig = z.infer<typeof checkSchema>;
@@ -59,7 +60,7 @@ export type CheckConfig = z.infer<typeof checkSchema>;
 export const posterSchema = z
   .object({
     /** Input file, directory, or glob. */
-    input: z.string().min(1),
+    input: inputSchema,
     /** Output directory; input sub-structure is mirrored under it. */
     out: z.string().default('optimized'),
     /** Take the frame at this time instead of choosing one (`4.2`, `00:04.2`). */

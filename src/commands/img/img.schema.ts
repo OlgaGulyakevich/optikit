@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { inputSchema } from '../../core/input.schema.js';
 
 /**
  * Validated config for the `img` command. argv is untrusted input, so it is
@@ -7,7 +8,7 @@ import { z } from 'zod';
 export const imgSchema = z
   .object({
     /** Input file, directory, or glob to optimize. */
-    input: z.string().min(1),
+    input: inputSchema,
     /** Output directory; the input's sub-structure is mirrored under it. */
     out: z.string().default('optimized'),
     /** Encoding quality (1–100); AVIF uses the equivalent on its own scale. CLI passes strings, so it is coerced. */

@@ -1,4 +1,5 @@
 import type { Command as Program } from 'commander';
+import { describeInput } from '../../core/input.schema.js';
 import { logger } from '../../core/logger.js';
 import { resolveVideoConfig } from './resolve-preset.js';
 import { WEB_NAMES_OPTION } from '../../utils/web-name.js';
@@ -13,7 +14,7 @@ export const runConvert = async (raw: unknown): Promise<void> => {
 
   const files = await collectVideos(config.input, config.out);
   if (files.length === 0) {
-    logger.warn(`No videos found for "${config.input}".`);
+    logger.warn(`No videos found for "${describeInput(config.input)}".`);
     return;
   }
 
@@ -24,7 +25,7 @@ export const runConvert = async (raw: unknown): Promise<void> => {
 /** Attach the `convert` subcommand to the `video` parent command. */
 export const registerConvert = (video: Program): void => {
   video
-    .command('convert <input>')
+    .command('convert <input...>')
     .description('Re-encode any video to web-friendly mp4 (H.264), keeping resolution.')
     .option('--preset <name>', 'resolution ceiling: mobile (≤1280/720p) | desktop (≤1920/1080p)')
     .option('--crf <n>', 'quality 0–51, lower = better (default: 23)')
@@ -32,7 +33,7 @@ export const registerConvert = (video: Program): void => {
     .option('--mute', 'drop the audio track')
     .option(...WEB_NAMES_OPTION)
     .option('-o, --out <dir>', 'output directory (default: optimized)')
-    .action(async (input: string, options: Record<string, unknown>) => {
+    .action(async (input: string[], options: Record<string, unknown>) => {
       await runConvert({ input, ...options });
     });
 };

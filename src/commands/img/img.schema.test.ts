@@ -28,6 +28,11 @@ describe('imgSchema', () => {
     expect(imgSchema.safeParse({ input: 'a', fast: true }).error?.issues[0]?.path).toEqual(['fast']);
   });
 
+  it('accepts several inputs, as a shell passes an expanded glob', () => {
+    expect(imgSchema.parse({ input: ['a.png', 'b.png'] }).input).toEqual(['a.png', 'b.png']);
+    expect(() => imgSchema.parse({ input: [] })).toThrow();
+  });
+
   it('rejects missing input', () => {
     expect(() => imgSchema.parse({})).toThrow();
   });

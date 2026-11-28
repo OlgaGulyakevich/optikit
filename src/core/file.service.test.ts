@@ -107,6 +107,14 @@ describe('collectInputs', () => {
     });
   });
 
+  // A shell expands `*.mp4` before optikit runs, so several paths arrive at once.
+  it('takes several inputs at once, each found once, sorted', async () => {
+    expect(await collectInputs([join(dir, 'plain.mp4'), join(dir, 'a (1).mp4'), join(dir, 'plain.mp4')])).toEqual([
+      `${forward(dir)}/a (1).mp4`,
+      `${forward(dir)}/plain.mp4`,
+    ]);
+  });
+
   it('drops a leading ./ the way the glob results always did', async () => {
     expect(await collectInputs(`.${sep}${join(dir, 'plain.mp4')}`)).toEqual([`${forward(dir)}/plain.mp4`]);
   });
