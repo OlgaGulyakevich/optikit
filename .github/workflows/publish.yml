@@ -1,6 +1,8 @@
 name: Publish
 # Started by hand on a release tag: `gh workflow run publish.yml --ref vX.Y.Z`.
 # Not on tag push, so pushing a tag never releases a package by itself.
+# GitHub runs this file as it is at that tag, so a tag made before the file
+# existed (v0.11.0 and older) cannot be published this way.
 on:
   workflow_dispatch:
 
