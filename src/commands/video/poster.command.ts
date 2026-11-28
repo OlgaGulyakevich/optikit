@@ -72,8 +72,8 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
     }
     const output = target('-poster.webp');
     const frame = await extractFrame(input, config.at);
-    await saveWebp(frame, output, encode);
-    logger.success(`${output} (frame at ${formatTimecode(config.at)})`);
+    const size = await saveWebp(frame, output, encode);
+    logger.success(`${output} (${size.width}×${size.height}, frame at ${formatTimecode(config.at)})`);
     return placeholderEntry(frame, output, config);
   }
 
@@ -82,8 +82,10 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
     if (!best) throw new Error(`${input}: no frame could be read.`);
     const output = target('-poster.webp');
     const frame = await extractFrame(input, best.time);
-    await saveWebp(frame, output, encode);
-    logger.success(`${output} (frame at ${formatTimecode(best.time)}, the sharpest well-exposed one)`);
+    const size = await saveWebp(frame, output, encode);
+    logger.success(
+      `${output} (${size.width}×${size.height}, frame at ${formatTimecode(best.time)}, the sharpest well-exposed one)`,
+    );
     return placeholderEntry(frame, output, config);
   }
 

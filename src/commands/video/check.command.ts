@@ -34,7 +34,7 @@ export const runCheck = async (raw: unknown): Promise<void> => {
     return;
   }
   // cli.ts turns this into `✖ …` plus exit code 1.
-  throw new Error(`${failed} of ${files.length} video(s) are not faststart. Fix: optikit video faststart <input>`);
+  throw new Error(`${failed} of ${files.length} video(s) are not faststart. Fix: optikit video faststart <input> --out <the folder the page serves>`);
 };
 
 /** Attach the `check` subcommand to the `video` parent command. */

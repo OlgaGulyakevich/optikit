@@ -89,13 +89,20 @@ export const renderRgba = async (input: string, side: number): Promise<Uint8Arra
   return new Uint8Array(data);
 };
 
-/** Encode an in-memory image to WebP at `output`, capped at `maxWidth` (never upscaled). */
+/**
+ * Encode an in-memory image to WebP at `output`, capped at `maxWidth` (never upscaled).
+ * Returns the size written, for the `width` and `height` of the `<video>` it serves.
+ */
 export const saveWebp = async (
   image: Buffer,
   output: string,
   { maxWidth, quality }: { maxWidth: number; quality: number },
-): Promise<void> => {
-  await sharp(image).resize({ width: maxWidth, withoutEnlargement: true }).webp({ quality }).toFile(output);
+): Promise<{ width: number; height: number }> => {
+  const { width, height } = await sharp(image)
+    .resize({ width: maxWidth, withoutEnlargement: true })
+    .webp({ quality })
+    .toFile(output);
+  return { width, height };
 };
 
 /**
