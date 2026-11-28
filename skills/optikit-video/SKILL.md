@@ -21,16 +21,25 @@ optikit never changes a source; it writes to `--out` (default `optimized/`). Dec
 - **The sources already live outside `public/`:** write straight into the served folder with `--out public/video`.
 - Delete what was only for choosing (the candidates of `--candidates`, a scratch `optimized/`) once the choice is made, and keep `optimized/` out of git.
 
-## 3. Which command
+## 3. Pick one row from each table
+
+A clip needs an encode and a poster: two choices, one row of each.
+
+**How to encode.** Give the source a single file or a folder: a single file lands directly in `--out`, a folder keeps its sub-folders there.
 
 | The clip | Command | Why this way |
 | --- | --- | --- |
-| From a phone or a camera | `optikit video compress <file> --out <served folder>` | Caps at 1080p with web quality (CRF 28); the line prints the size before and after. Add `--max 8mb` when the person names a host with a size limit: it switches to 2-pass and lands under the budget. `--preset mobile` caps at 720p; a preset is a ceiling of resolution, not a size. `--mute` for a background loop when the person says the sound is not needed: the audio track costs bytes nobody hears. |
-| In another format (`.mov`, `.webm`, `.mkv`) | `optikit video convert <file>` | H.264 mp4 plays everywhere; resolution is kept. |
-| Already small, but waits before it plays | `optikit video faststart <file>` | Moves the index to the front by stream copy: seconds, no quality lost. |
-| A muted autoplay loop | `optikit video poster <file> --at 0` | The poster is on screen until playback starts. Any frame but the first makes the picture jump at that moment. |
-| A clip that waits for a press (a hero, a portfolio card) | `optikit video poster <file> --candidates 6`, then ask the person to choose | This poster sells the click, and a sharp frame is not always the one that sells. Meanwhile put the default pick on the page (`optikit video poster <file>`, the sharpest well-exposed frame) and say it is provisional. |
-| A clip that loads lazily | add `--placeholder` to the poster command | Adds the clip to `placeholders.json`: an eighth-size image of the poster frame and the ratio that holds the space. For posters that already exist as images, the optikit skill's `placeholder` does the same. |
+| Larger than 1080p, heavier than about 5 MB, or from a phone or a camera | `optikit video compress <source> --out <served folder>` | Caps at 1080p with web quality (CRF 28); the line prints the size before and after. Add `--max 8mb` when the person names a host with a size limit: it switches to 2-pass and lands under the budget. `--preset mobile` caps at 720p; a preset is a ceiling of resolution, not a size. `--mute` for a background loop when the person says the sound is not needed: the audio track costs bytes nobody hears. |
+| In another format (`.mov`, `.webm`, `.mkv`) and already the right size | `optikit video convert <source> --out <served folder>` | H.264 mp4 plays everywhere; resolution is kept. |
+| An mp4 at 1080p or less that is light enough, but waits before it plays | `optikit video faststart <source> --out <served folder>` | Moves the index to the front by stream copy: seconds, no quality lost. |
+
+**Which poster.** Take the frame from the source: `poster` caps it at 1920 px wide, as `compress` caps the clip, so the two line up. The line prints the poster's size: use it for the `width` and `height` of the `<video>`.
+
+| The clip | Command | Why this way |
+| --- | --- | --- |
+| A muted autoplay loop | `optikit video poster <source> --at 0 --out <served folder>` | The poster is on screen until playback starts. Any frame but the first makes the picture jump at that moment. |
+| A clip that waits for a press (a hero, a portfolio card) | `optikit video poster <source> --candidates 6`, then ask the person to choose | This poster sells the click, and a sharp frame is not always the one that sells. Meanwhile put the default pick on the page (`optikit video poster <source> --out <served folder>`, the sharpest well-exposed frame) and say it is provisional. |
+| Either, when the page loads it lazily | add `--placeholder` | Adds the clip to `placeholders.json`: an eighth-size image of the poster frame and the ratio that holds the space. For posters that already exist as images, the optikit skill's `placeholder` does the same. |
 
 ## 4. Put video behind a check
 
@@ -44,7 +53,7 @@ Put it in `build` itself, not in a `prebuild` script: pnpm and Yarn 2+ do not ru
 
 ## 5. The markup is yours
 
-Give the `<video>` its poster and its size, so the space is held from the first paint:
+Give the `<video>` its poster and the size the poster line printed, so the space is held from the first paint:
 
 ```html
 <video src="/video/hero.mp4" poster="/video/hero-poster.webp" width="1920" height="1080" muted autoplay loop playsinline></video>
@@ -65,6 +74,7 @@ A loop that plays longer than 5 seconds needs a way to pause it (WCAG 2.2.2), an
 | Finished clips and posters are in the folder the page serves; sources are not | a source in `public/` ships as it is and fails the check |
 | An autoplay loop has a first-frame poster; a clip that waits for a press has one the person chose, or one marked provisional | a jump at playback, or a frame that does not sell |
 | `video check` runs inside `build` | the defect is invisible on a fast connection |
-| The person heard about pausing a long loop | WCAG 2.2.2 |
+| The person heard about pausing a loop longer than 5 seconds | WCAG 2.2.2 |
+| The person heard that an autoplay loop should not start under `prefers-reduced-motion` | motion can make people sick |
 | Candidates and scratch folders are gone | they ship by accident |
 | Every `✖` line was reported to the person, with the clip | a partial success is not a success |

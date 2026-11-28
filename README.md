@@ -81,9 +81,11 @@ Set up optikit in this project.
    downloading, and the bare name `optikit` on npm is another package.
 5. Add to AGENTS.md or CLAUDE.md of this project (create AGENTS.md if
    neither exists): "Images outside the framework's image component,
-   video, posters, favicons and SVG go through optikit. How: the optikit
-   skills."
-6. Read the skills with `npx --no -- optikit skill <name>`, then list the
+   video, posters, favicons and SVG go through optikit. How: the skills
+   optikit, optikit-video and optikit-icons; without them installed, read
+   one with `npx --no -- optikit skill <name>`."
+6. Read the skills that fit this project (`npx --no -- optikit skill
+   optikit`, `optikit-video`, `optikit-icons`), then list the
    files in this project that optikit would prepare and where the results
    would go. Ask me before you run anything.
 ```
