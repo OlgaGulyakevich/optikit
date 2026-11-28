@@ -55,11 +55,11 @@ describe('optikit skill', () => {
     expect(thin.startsWith(frontmatter)).toBe(true);
     expect(thin).toContain(THIN_MARK);
     // A dev dependency is not on the PATH: the agent's first step must work in a project too.
-    expect(thin).toContain('Run `npx optikit skill optikit` in a project');
+    expect(thin).toContain('Run `npx --no -- optikit skill optikit` in a project');
     expect(thin).toContain('`optikit skill optikit` for a global install');
     expect(thin.length).toBeLessThan(full.length / 3);
-    expect(await readFile(join(dir, 'optikit-icons', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit-icons');
-    expect(await readFile(join(dir, 'optikit-video', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit-video');
+    expect(await readFile(join(dir, 'optikit-icons', 'SKILL.md'), 'utf8')).toContain('npx --no -- optikit skill optikit-icons');
+    expect(await readFile(join(dir, 'optikit-video', 'SKILL.md'), 'utf8')).toContain('npx --no -- optikit skill optikit-video');
   });
 
   it('writes over its own thin skill, so a second install updates it', async () => {
@@ -68,7 +68,7 @@ describe('optikit skill', () => {
 
     await runSkill({ install: dir });
 
-    expect(await readFile(join(dir, 'optikit', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit`');
+    expect(await readFile(join(dir, 'optikit', 'SKILL.md'), 'utf8')).toContain('npx --no -- optikit skill optikit`');
   });
 
   it("leaves a skill it did not write alone, installs the rest and fails at the end", async () => {

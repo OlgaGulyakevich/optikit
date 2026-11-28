@@ -15,7 +15,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 
 ## 1. Before the first command
 
-1. **Find how it is installed.** `npx optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a project, write every command below as `npx optikit …`.
+1. **Find how it is installed.** `npx --no -- optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a project, write every command below as `npx --no -- optikit …`. `--no` keeps npx from downloading and `--` keeps it from taking optikit's flags as its own: the bare name `optikit` on npm is someone else's package.
 2. **Not installed:** add it the way the project adds tools (`npm i -D @gulyakevich/optikit`). If an install policy blocks it (a minimum release age, for one), stop and ask; the policy is the person's.
 3. Every command reads a file, a folder or a glob and writes to `--out` (default `optimized/`), with the sub-folders of the input mirrored. Sources are never changed, so a run is safe to repeat: a folder run skips its own `--out` when it sits inside the input.
 
@@ -29,7 +29,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | SVG from a designer | `optikit svg <dir>` | Smaller files, and scripts and event handlers removed: an inline SVG runs with the page's origin. Pass `--keep-scripts` only for an SVG meant to be interactive. |
 | Images that load lazily | `optikit placeholder <dir>` | Writes `placeholders.json`: an eighth-size image the person still recognises, and the ratio that holds the space. Read the total it prints: everything inline lands in the page's HTML. |
 | Exports with empty margins | `optikit trim <dir>` | Crops transparent padding, so the image sits where the CSS puts it. |
-| Names in another script, with spaces, `#` or brackets | add `--web-names` to the first command | `й` can be stored two ways and `#` cuts a URL; both give a 404 that looks right in the code. The command stops before writing if two names would collide. |
+| Names in another script, with spaces, `#` or brackets | add `--web-names` to the first command | `ü` can be stored two ways and `#` cuts a URL; both give a 404 that looks right in the code. The command stops before writing if two names would collide. |
 
 `--quality` is one number for every format: 85 (the default) gives AVIF quality 55, which looks the same as WebP 85. Use `--fast` only for drafts: AVIF encodes twice as fast and comes out 2–3% heavier.
 

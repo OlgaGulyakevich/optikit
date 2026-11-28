@@ -9,7 +9,7 @@ A video on a site has three defects nobody sees on a fast connection: a file too
 
 ## 1. Before the first command
 
-1. **Find how it is installed.** `npx optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a project, write every command below as `npx optikit …`.
+1. **Find how it is installed.** `npx --no -- optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a project, write every command below as `npx --no -- optikit …`. `--no` keeps npx from downloading and `--` keeps it from taking optikit's flags as its own: the bare name `optikit` on npm is someone else's package.
 2. **Not installed:** add it the way the project adds tools (`npm i -D @gulyakevich/optikit`). If an install policy blocks it (a minimum release age, for one), stop and ask; the policy is the person's.
 3. `convert`, `compress`, `faststart` and `poster` need ffmpeg: check `ffmpeg -version` and tell the person if it is missing. `video check` needs nothing.
 4. Commands write to `--out` (default `optimized/`) and never change the source.

@@ -9,7 +9,7 @@ A browser centres an icon's box; the eye centres its ink. A play triangle centre
 
 ## 1. Report first
 
-In a project that has optikit as a dev dependency, write every command as `npx optikit …`; for a global install, `optikit …`.
+In a project that has optikit as a dev dependency, write every command as `npx --no -- optikit …`; for a global install, `optikit …`. `--no` keeps npx from downloading and `--` keeps it from taking optikit's flags as its own: the bare name `optikit` on npm is someone else's package.
 
 Run `optikit icon audit <dir or file>` before any fix. It changes nothing and gives one line per icon:
 

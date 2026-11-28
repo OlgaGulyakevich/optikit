@@ -43,7 +43,7 @@ const thinSkill = (name: SkillName, full: string): string =>
     '',
     `# ${name}`,
     '',
-    `The instructions of this skill come with the optikit you have installed, so they always match its version. Run \`npx optikit skill ${name}\` in a project that has optikit as a dev dependency, or \`optikit skill ${name}\` for a global install, and follow what it prints.`,
+    `The instructions of this skill come with the optikit you have installed, so they always match its version. Run \`npx --no -- optikit skill ${name}\` in a project that has optikit as a dev dependency, or \`optikit skill ${name}\` for a global install, and follow what it prints. Keep \`--no\`: it stops npx from downloading, and the bare name \`optikit\` on npm is someone else's package.`,
     '',
   ].join('\n');
 
