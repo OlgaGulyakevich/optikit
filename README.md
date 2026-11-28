@@ -96,7 +96,8 @@ Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on
 ```bash
 npm install -D @gulyakevich/optikit                 # in a project: for CI and build scripts
 npm install -g @gulyakevich/optikit                 # or once for the whole machine
-npx --no -- optikit skill --install ~/.claude/skills  # the skills, for Claude Code (drop npx --no -- for a global install)
+# the skills, for Claude Code (globally installed: drop `npx --no --`)
+npx --no -- optikit skill --install ~/.claude/skills
 ```
 
 Put the check into the build:
