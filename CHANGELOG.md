@@ -13,6 +13,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Added
 
 - Three skills for coding agents, one job each: `optikit` prepares images, favicons, SVG and placeholders, `optikit-video` prepares video and puts it behind a check in the build, `optikit-icons` centres icons by their visual weight. `optikit skill` lists them, `optikit skill <name>` prints one, and `optikit skill --install <folder of skills>` writes thin skills that read their instructions from the installed version, leaving a link or a skill someone else wrote as it is.
+- `video convert` and `video compress` print the size before and after ("3.41 MB → 494 KB, 86% smaller"), and the contact sheet of `video poster --candidates` says under which name to keep the chosen frame.
 - A quick start in the README: a prompt that has a coding agent install optikit, connect the skills and note them in `AGENTS.md`, then three first tasks in plain words.
 - `LICENSE` with the MIT text; the package said MIT but shipped without it.
 

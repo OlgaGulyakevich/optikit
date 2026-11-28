@@ -70,7 +70,8 @@ Paste this to your coding agent:
 ```text
 Set up optikit in this project.
 
-1. Check that Node 24 or later is installed.
+1. Check that `node -v` gives 24 or later. If an older Node is active,
+   stop and ask me.
 2. Install @gulyakevich/optikit as a dev dependency with this project's
    package manager. If an install policy (a minimum release age, for one)
    blocks it, stop and ask me. Do not change the policy.
@@ -78,11 +79,13 @@ Set up optikit in this project.
 4. Run `npx --no -- optikit skill --install <your folder of skills>`
    (for Claude Code: ~/.claude/skills). Keep `--no`: it stops npx from
    downloading, and the bare name `optikit` on npm is another package.
-5. Add to AGENTS.md or CLAUDE.md of this project: "Images outside the
-   framework's image component, video, posters, favicons and SVG go through
-   optikit. How: the optikit skills."
-6. List the files in this project that optikit would prepare, and ask me
-   before you run anything.
+5. Add to AGENTS.md or CLAUDE.md of this project (create AGENTS.md if
+   neither exists): "Images outside the framework's image component,
+   video, posters, favicons and SVG go through optikit. How: the optikit
+   skills."
+6. Read the skills with `npx --no -- optikit skill <name>`, then list the
+   files in this project that optikit would prepare and where the results
+   would go. Ask me before you run anything.
 ```
 
 Then ask in your own words:
@@ -105,7 +108,7 @@ npx --no -- optikit skill --install ~/.claude/skills  # the skills, for Claude C
 Put the check into the build:
 
 ```json
-{ "scripts": { "prebuild": "optikit video check public/video" } }
+{ "scripts": { "build": "optikit video check public/video && <your build>" } }
 ```
 
 **To update,** install the new version the same way (`npm install -D @gulyakevich/optikit@latest`, or `-g`). The skills follow by themselves: they read their instructions from the installed version. Run `skill --install` again only when the [changelog](CHANGELOG.md) names a new skill.

@@ -15,9 +15,9 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 
 ## 1. Before the first command
 
-1. **Find how it is installed.** `npx --no -- optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a project, write every command below as `npx --no -- optikit …`. `--no` keeps npx from downloading and `--` keeps it from taking optikit's flags as its own: the bare name `optikit` on npm is someone else's package.
+1. **Find how it is installed.** `npx --no -- optikit --version` answers for a project that has it as a dev dependency; `optikit --version` for a global install. In a terminal in a project, write every command below as `npx --no -- optikit …`; inside `package.json` scripts, plain `optikit …`. `--no` keeps npx from downloading and `--` keeps it from taking optikit's flags as its own: the bare name `optikit` on npm is someone else's package.
 2. **Not installed:** add it the way the project adds tools (`npm i -D @gulyakevich/optikit`). If an install policy blocks it (a minimum release age, for one), stop and ask; the policy is the person's.
-3. Every command reads a file, a folder or a glob and writes to `--out` (default `optimized/`), with the sub-folders of the input mirrored. Sources are never changed, so a run is safe to repeat: a folder run skips its own `--out` when it sits inside the input.
+3. **Decide where the files go before the first command.** Every command reads a file, a folder or a glob and writes to `--out` (default `optimized/`), with the sub-folders mirrored, and never changes a source. Point `--out` at the folder the page serves (`--out public/img`), and keep the sources outside it (`assets/`, for one): a source left in `public/` ships as it is. If the files arrived inside `public/`, ask the person before moving them. Keep a scratch `optimized/` out of git.
 
 ## 2. Which command for which file
 
@@ -51,6 +51,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | Check | Why |
 | --- | --- |
 | Framework images were left to the framework | a second copy of them only adds bytes |
+| Finished files are in the folder the page serves; sources are not | a source in `public/` ships as it is |
 | A logo without a plate got `--background` for the favicon | iOS fills the transparency with white |
 | Every `✖` and `⚠` line was reported to the person, with the file | a partial success is not a success |
 | File names from people went through `--web-names` | a 404 that looks right in the code |
