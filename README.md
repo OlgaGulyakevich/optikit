@@ -155,6 +155,18 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 - Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
 - TypeScript strict, four engines (sharp, ffmpeg, svgo, png-to-ico) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
 
+## What's next
+
+Ideas for later. None is promised.
+
+- **`svg check`.** A gate for CI, like `video check`. It fails on an SVG that has no name for a screen reader, or an `aria` reference that points nowhere.
+- **`dims`.** Writes `width` and `height` into your markup, so the page stops jumping while images load.
+- **`font`.** Cuts a font down to the characters you use and writes woff2.
+- **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows.
+- **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
+
+If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
