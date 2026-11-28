@@ -9,6 +9,8 @@ A browser centres an icon's box; the eye centres its ink. A play triangle centre
 
 ## 1. Report first
 
+In a project that has optikit as a dev dependency, write every command as `npx optikit …`; for a global install, `optikit …`.
+
 Run `optikit icon audit <dir or file>` before any fix. It changes nothing and gives one line per icon:
 
 - `centred`: under the threshold (1% of the canvas by default; even-stroke chevrons land near 0.8%). Leave it.

@@ -6,7 +6,7 @@ import { logger } from '../../core/logger.js';
 import { skillSchema, type SkillConfig } from './skill.schema.js';
 
 /** The skills that come with the tool: one job each, in the order a person meets them. */
-export const SKILL_NAMES = ['optikit', 'optikit-icons'] as const;
+export const SKILL_NAMES = ['optikit', 'optikit-video', 'optikit-icons'] as const;
 type SkillName = (typeof SKILL_NAMES)[number];
 
 /** Beside `src/` and `dist/`, in the clone and in the package alike. */
@@ -43,7 +43,7 @@ const thinSkill = (name: SkillName, full: string): string =>
     '',
     `# ${name}`,
     '',
-    `The instructions of this skill come with the optikit you have installed, so they always match its version. Run \`optikit skill ${name}\` and follow what it prints.`,
+    `The instructions of this skill come with the optikit you have installed, so they always match its version. Run \`npx optikit skill ${name}\` in a project that has optikit as a dev dependency, or \`optikit skill ${name}\` for a global install, and follow what it prints.`,
     '',
   ].join('\n');
 
@@ -89,7 +89,7 @@ export const runSkill = async ({ name, install: target }: SkillConfig): Promise<
   if (name === undefined) {
     for (const skill of SKILL_NAMES) logger.info(`${skill}  ${descriptionOf(await readSkill(skill))}`);
     logger.info('');
-    logger.info('optikit skill <name> prints the instructions of one; --install <folder of skills> puts both where an agent finds them.');
+    logger.info('optikit skill <name> prints the instructions of one; --install <folder of skills> puts all three where an agent finds them.');
     return;
   }
   if (!isSkillName(name)) throw new Error(`<name>: no skill ${name}. The skills are ${SKILL_NAMES.join(', ')}`);

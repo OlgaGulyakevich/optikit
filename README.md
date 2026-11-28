@@ -126,7 +126,7 @@ Then ask in your own words:
 - "Make a poster for every `<video>` and add `video check` to the build."
 - "Find the icons that look off-centre and fix them."
 
-optikit comes with two skills, one job each: `optikit` prepares files for a site and puts video behind a check, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
+optikit comes with three skills, one job each, so an agent calls the one the task needs: `optikit` prepares images, favicons, SVG and placeholders for a site, `optikit-video` prepares video and puts it behind a check in the build, `optikit-icons` centres icons by their visual weight. Put them where your agent finds them (for Claude Code, `~/.claude/skills`):
 
 ```bash
 optikit skill --install ~/.claude/skills

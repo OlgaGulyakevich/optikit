@@ -25,11 +25,11 @@ afterEach(async () => {
 });
 
 describe('optikit skill', () => {
-  it('lists both skills, each with its description', async () => {
+  it('lists the three skills, each with its description', async () => {
     await runSkill({});
 
-    expect(out.slice(0, 2).map((line) => line.split('  ')[0])).toEqual(['optikit', 'optikit-icons']);
-    expect(out[0]).toMatch(/^optikit {2}Prepare images, video/);
+    expect(out.slice(0, 3).map((line) => line.split('  ')[0])).toEqual(['optikit', 'optikit-video', 'optikit-icons']);
+    expect(out[0]).toMatch(/^optikit {2}Prepare images, favicons/);
   });
 
   it('prints the instructions of one skill as this version has them', async () => {
@@ -41,8 +41,8 @@ describe('optikit skill', () => {
   });
 
   it('names a skill it does not have, with the ones it has', async () => {
-    await expect(runSkill({ name: 'optikit-video' })).rejects.toThrow(
-      '<name>: no skill optikit-video. The skills are optikit, optikit-icons',
+    await expect(runSkill({ name: 'optikit-images' })).rejects.toThrow(
+      '<name>: no skill optikit-images. The skills are optikit, optikit-video, optikit-icons',
     );
   });
 
@@ -54,9 +54,12 @@ describe('optikit skill', () => {
     const frontmatter = full.slice(0, full.indexOf('---', 3) + 3);
     expect(thin.startsWith(frontmatter)).toBe(true);
     expect(thin).toContain(THIN_MARK);
-    expect(thin).toContain('Run `optikit skill optikit`');
+    // A dev dependency is not on the PATH: the agent's first step must work in a project too.
+    expect(thin).toContain('Run `npx optikit skill optikit` in a project');
+    expect(thin).toContain('`optikit skill optikit` for a global install');
     expect(thin.length).toBeLessThan(full.length / 3);
-    expect(await readFile(join(dir, 'optikit-icons', 'SKILL.md'), 'utf8')).toContain('Run `optikit skill optikit-icons`');
+    expect(await readFile(join(dir, 'optikit-icons', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit-icons');
+    expect(await readFile(join(dir, 'optikit-video', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit-video');
   });
 
   it('writes over its own thin skill, so a second install updates it', async () => {
@@ -65,7 +68,7 @@ describe('optikit skill', () => {
 
     await runSkill({ install: dir });
 
-    expect(await readFile(join(dir, 'optikit', 'SKILL.md'), 'utf8')).toContain('Run `optikit skill optikit`');
+    expect(await readFile(join(dir, 'optikit', 'SKILL.md'), 'utf8')).toContain('npx optikit skill optikit`');
   });
 
   it("leaves a skill it did not write alone, installs the rest and fails at the end", async () => {
