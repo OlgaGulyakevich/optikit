@@ -94,8 +94,8 @@ Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on
 <summary><b>Install by hand, and update</b></summary>
 
 ```bash
-npm install -D @gulyakevich/optikit                 # in a project: for CI and build scripts
-npm install -g @gulyakevich/optikit                 # or once for the whole machine
+npm install -D @gulyakevich/optikit  # in a project, for CI and builds
+npm install -g @gulyakevich/optikit  # or once for the whole machine
 # the skills, for Claude Code (globally installed: drop `npx --no --`)
 npx --no -- optikit skill --install ~/.claude/skills
 ```
