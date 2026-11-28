@@ -137,6 +137,10 @@ Every command writes to `--out` (default `optimized/`) and leaves the sources as
 
 **Real numbers** from the bundled `samples/`: a 2.35 MB `@2x` PNG photo → **83 KB** WebP, **53 KB** AVIF. A 19 MB 4K clip → **0.96 MB**, or **2.9 MB** with `--max 3mb`.
 
+## Does it help?
+
+**One client folder, two agents.** A vertical 4K clip with its index at the end, a phone photo stored on its side, a logo with a script in it, Cyrillic names. With optikit and its skills, the agent passed all 16 checks of the finished files in 3 minutes, without writing code. Without optikit, an equally careful agent spent 5.5 minutes, wrote a 5 KB script with two new dependencies to maintain, and missed 2: the clip stayed above 1080p (1080×2048), and nothing stops a broken clip in the build. One run can't prove it; it is the kind of difference I expect.
+
 ## How it works
 
 ```bash
