@@ -156,4 +156,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Author
 
-Built by [Olga Gulyakevich](https://github.com/OlgaGulyakevich), a frontend and design engineer in Switzerland. [LinkedIn](https://www.linkedin.com/in/olga-gulyakevich/)
+Built by [Olga Gulyakevich](https://github.com/OlgaGulyakevich), a design engineer in Switzerland. [LinkedIn](https://www.linkedin.com/in/olga-gulyakevich/)
