@@ -122,7 +122,7 @@ Put the check into the build:
 | --- | --- |
 | `img` | PNG and JPG → WebP and AVIF, `@1x` and `@2x` |
 | `og` | a 1200×630 share image from a photo |
-| `video compress`, `video convert` | web mp4, always faststart; `--max 8mb` for a size budget |
+| `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget |
 | `video faststart` | moves the index to the front, no re-encode |
 | `video check` | exit 1 on a clip that isn't faststart, or when nothing was found |
 | `video poster` | the sharpest well-exposed frame, or six to choose from |

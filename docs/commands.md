@@ -36,7 +36,7 @@ optikit video convert clip.mov                      # → clip.mp4 (H.264), reso
 optikit video convert clip.mov --preset desktop --mute
 ```
 
-- Re-encodes any input (`.mov/.mkv/.webm/…`) to **web-friendly mp4 (H.264)**, keeping resolution.
+- Re-encodes any input (`.mov/.mkv/.webm/…`, and animated GIFs) to **web-friendly mp4 (H.264)**, keeping resolution.
 - Output is **faststart** (see below).
 - Flags: `--preset mobile|desktop`, `--crf <0–51>` (default 23), `--max-width <px>`, `--mute`, `--out`.
 
@@ -274,7 +274,7 @@ Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Cze
 
 - It does not replace the framework's image component. Images that go through `next/image` or Astro's `<Image>` already get WebP, AVIF and `srcset`.
 - It writes files; the markup is yours. It makes `@1x` and `@2x`, not a ladder of widths for `srcset`.
-- No GIF and no JPEG XL. A GIF animation belongs in a `<video>`; JPEG XL would need an external encoder, and wins only for old JPEGs without an original.
+- No JPEG XL: it would need an external encoder, and wins only for old JPEGs without an original.
 - Video needs ffmpeg on the machine; images, SVG, favicons and `video check` do not.
 
 ## Inside

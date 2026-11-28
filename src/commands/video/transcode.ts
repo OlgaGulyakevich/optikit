@@ -11,7 +11,8 @@ import { assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import type { ResolvedVideo } from './resolve-preset.js';
 
 /** Accepted input video extensions (output is always mp4). */
-const VIDEO = /\.(mp4|mov|m4v|webm|mkv|avi)$/i;
+// GIF too: an animation belongs in a <video>, where it is many times lighter and can be paused.
+const VIDEO = /\.(mp4|mov|m4v|webm|mkv|avi|gif)$/i;
 
 /** Glob `input` (file / dir / pattern) and keep only video files. */
 export const collectVideos = async (input: string | readonly string[], outDir?: string): Promise<string[]> =>

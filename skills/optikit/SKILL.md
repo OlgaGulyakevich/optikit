@@ -44,7 +44,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 
 - It writes files; the markup is yours. Put `<source type="image/avif">` first in a `<picture>`, then WebP, then the original, with `width` and `height` on the `<img>`.
 - It makes `@1x` and `@2x`, not a ladder of widths for `srcset`. For many widths, the framework's image component or a CDN does it.
-- No GIF and no JPEG XL. A GIF animation belongs in a `<video>`.
+- No JPEG XL. An animated GIF belongs in a `<video>`: the optikit-video skill turns it into mp4.
 
 ## Before you finish
 
