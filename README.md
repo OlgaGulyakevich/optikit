@@ -18,14 +18,6 @@
 
 Built to automate what I kept doing by hand on my own projects.
 
-```bash
-optikit video compress hero.mov --max 8mb   # web mp4 under 8 MB that plays from the first bytes
-optikit video check public/video            # exit 1 on a clip that waits for a full download
-optikit favicon logo.svg --out public       # every size, .ico, manifest, <link> snippet
-optikit img ./assets --avif                 # WebP and AVIF, @1x and @2x
-optikit icon audit ./icons --fix            # icons centred by their visual weight
-```
-
 ## Why use it
 
 - **It does what your framework leaves to you.** Next.js and Astro optimize the images in their image component. Video, posters, favicons, SVG, icons and files in `public/` stay yours. One CLI for all of them.
