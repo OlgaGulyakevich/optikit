@@ -1,8 +1,11 @@
 name: Publish
 # Started by hand on a release tag: `gh workflow run publish.yml --ref vX.Y.Z`.
-# Not on tag push, so pushing a tag never releases a package by itself.
 # GitHub runs this file as it is at that tag, so a tag made before the file
-# existed (v0.11.0 and older) cannot be published this way.
+# existed (v0.11.0 as first tagged, and older) cannot be published this way.
+#
+# The run only stages the package. It goes live when a maintainer approves it
+# with 2FA on npmjs.com (Staged Packages) or with `npm stage approve <id>`, so
+# nothing reaches the registry without a person.
 on:
   workflow_dispatch:
 
@@ -31,15 +34,18 @@ jobs:
             echo "::error::Run this on tag $version, not on $GITHUB_REF_TYPE $GITHUB_REF_NAME"
             exit 1
           fi
-      # Trusted publishing needs npm 11.5.1 or later; older npm falls back to a
-      # token that is not there and fails with a confusing 404.
-      - name: Check npm can publish with OIDC
+      # Staged publishing needs npm 11.15.0 or later.
+      - name: Check npm can stage a publish
         run: |
           node -e "
             const [a, b, c] = process.argv[1].split('.').map(Number);
-            if (a * 1e6 + b * 1e3 + c < 11005001) { console.error('npm ' + process.argv[1] + ' is older than 11.5.1'); process.exit(1); }
+            if (a * 1e6 + b * 1e3 + c < 11015000) { console.error('npm ' + process.argv[1] + ' is older than 11.15.0'); process.exit(1); }
           " "$(npm --version)"
       - run: npm ci
       - run: npm audit signatures
-      # prepublishOnly runs lint, test and build before the upload.
-      - run: npm publish
+      # prepublishOnly runs on `npm publish` only, not on `npm stage publish`:
+      # without these steps the package would be staged with no dist/ at all.
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm stage publish .
