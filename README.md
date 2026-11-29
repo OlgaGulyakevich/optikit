@@ -133,6 +133,7 @@ Put the check into the build:
 | `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
+| `check` | one pass over the folder your site serves: every defect above, exit 1 if any; `--json` for scripts and agents |
 | `skill` | the instructions for your coding agent |
 
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
@@ -162,7 +163,6 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 Ideas for later. None is promised.
 
-- **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows, `<img>` without `width` and `height` among them.
 - **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
 
 If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.

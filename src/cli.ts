@@ -15,6 +15,7 @@ import { iconCommand } from './commands/icon/icon.command.js';
 import { placeholderCommand } from './commands/placeholder/placeholder.command.js';
 import { skillCommand } from './commands/skill/skill.command.js';
 import { fontCommand } from './commands/font/font.command.js';
+import { siteCheckCommand } from './commands/check/check.command.js';
 
 // Read our own version at runtime (single source of truth = package.json).
 // `import.meta.url` is the ESM way to locate files relative to this module
@@ -48,6 +49,7 @@ const commands: CliCommand[] = [
   placeholderCommand,
   fontCommand,
   iconCommand,
+  siteCheckCommand,
   skillCommand,
 ];
 for (const command of commands) {

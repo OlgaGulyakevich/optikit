@@ -1,0 +1,78 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { logger } from '../../core/logger.js';
+import { siteCheckCommand, type Defect } from './check.command.js';
+
+/** An MP4 atom: 4-byte size, 4-letter type, zeroed body. */
+const atom = (type: string, body: number): Uint8Array => {
+  const out = new Uint8Array(8 + body);
+  new DataView(out.buffer).setUint32(0, out.length);
+  [...type].forEach((ch, i) => (out[4 + i] = ch.charCodeAt(0)));
+  return out;
+};
+
+let site: string;
+
+beforeAll(async () => {
+  site = await mkdtemp(join(tmpdir(), 'optikit-check-'));
+  await mkdir(join(site, 'video'));
+  await mkdir(join(site, 'node_modules'));
+  await writeFile(join(site, 'video', 'hero.mp4'), Buffer.concat([atom('ftyp', 16), atom('mdat', 200), atom('moov', 40)]));
+  await writeFile(join(site, 'icon one.svg'), '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M0 0h1v1z"/></svg>');
+  await writeFile(join(site, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" role="img"><path d="M0 0h1v1z"/></svg>');
+  await writeFile(join(site, 'index.html'), '<img src="/a.webp" alt="" width="10" height="10"><img src="/b.webp" alt="B">');
+  await writeFile(join(site, 'ok.webp'), 'not checked, only named');
+  await writeFile(join(site, 'node_modules', 'bad name.svg'), 'ignored');
+});
+
+afterAll(async () => {
+  await rm(site, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Run with --json and return what it printed, parsed. */
+const runJson = async (options: Record<string, unknown> = {}) => {
+  const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  const outcome = await siteCheckCommand.run({ input: [site], json: true, ...options }).then(
+    () => 'passed',
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[] };
+  return { outcome, report };
+};
+
+describe('check', () => {
+  it('finds one defect of each kind and skips node_modules', async () => {
+    const { outcome, report } = await runJson();
+
+    expect(report.checked).toBe(5);
+    expect(report.defects.map((d) => [d.file.replace(site, ''), d.kind])).toEqual([
+      ['/icon one.svg', 'name'],
+      ['/index.html', 'dims'],
+      ['/logo.svg', 'svg'],
+      ['/video/hero.mp4', 'faststart'],
+    ]);
+    expect(outcome).toBe('4 defect(s) in 5 file(s) checked (faststart 1, svg 1, name 1, dims 1).');
+  });
+
+  it('leaves out the kinds named in --skip', async () => {
+    const { report } = await runJson({ skip: 'name,dims' });
+    expect(report.defects.map((d) => d.kind)).toEqual(['svg', 'faststart']);
+  });
+
+  it('prints lines, not JSON, without --json', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    await expect(siteCheckCommand.run({ input: [site], skip: 'svg,name,dims' })).rejects.toThrow('1 defect(s)');
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/hero\.mp4: index \(moov\) at .* Fix: optikit video faststart$/));
+  });
+
+  it('fails when it finds nothing to check, so a typo in a build script does not switch it off', async () => {
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await expect(siteCheckCommand.run({ input: [join(site, 'missing')] })).rejects.toThrow('nothing was checked');
+  });
+});

@@ -55,4 +55,5 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | Finished files are in the folder the page serves; sources are not | a source in `public/` ships as it is |
 | A logo without a plate got `--background` for the favicon | iOS fills the transparency with white |
 | Every `✖` and `⚠` line was reported to the person, with the file | a partial success is not a success |
+| `optikit check <the folder the page serves> --json` came back with no defects, or each one was reported | names, SVG and markup defects nobody sees on a fast connection |
 | File names from people went through `--web-names` | a 404 that looks right in the code |

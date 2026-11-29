@@ -258,6 +258,27 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 - **Illustrations with decorative strokes** (rays, sparks): report only.
 - **Sets already aligned by their authors** (Lucide, Phosphor, SF Symbols): don't fix, or you correct them twice.
 
+## `check`: one pass over the folder your site serves
+
+```bash
+optikit check public                 # ✖ per defect, exit 1 if any
+optikit check dist --skip dims       # leave a kind out
+optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }] }
+```
+
+Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a matter of taste:
+
+| Kind | What fails |
+| --- | --- |
+| `faststart` | an mp4, m4v or mov whose index sits after the media, so the first play waits for the whole file |
+| `svg` | an `aria` reference to an id the file lacks, a name without `role="img"`, `role="img"` without a name (as `svg check`) |
+| `name` | a file or folder name with a space, `#`, `?`, `%` or a letter outside ASCII: the link breaks or 404s |
+| `dims` | an `<img>` or `<video>` in built HTML without `width` and `height`. Unless CSS sizes its box, the page jumps when it loads; when it does, `--skip dims` |
+
+- `node_modules` and dot folders are skipped. Point it at what the site serves (`public/`, `dist/`), not at the project root.
+- Exits non-zero when **nothing was found**, like `video check`.
+- `--json` prints the report on stdout and nothing else there; the exit code is the same. It is what a CI step, a hook or a coding agent reads.
+
 ## Presets (video resolution ceilings)
 
 | Preset | Long side at most | Wide clip | Vertical clip |
