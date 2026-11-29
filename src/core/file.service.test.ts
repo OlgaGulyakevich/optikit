@@ -121,6 +121,34 @@ describe('collectInputs', () => {
   });
 });
 
+// A client's folder can hold `photos/more -> ~/Pictures` (security scan 29.11.2026, F9): walked
+// through, the person's own photos would land in the output that goes back to the client.
+describe('collectInputs with a link inside the folder', () => {
+  let root: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'optikit-walk-'));
+    await mkdir(join(root, 'tree'));
+    await mkdir(join(root, 'private'));
+    await writeFile(join(root, 'tree', 'own.png'), '');
+    await writeFile(join(root, 'private', 'mine.png'), '');
+    await symlink(join(root, 'private'), join(root, 'tree', 'more'));
+    await symlink(join(root, 'private', 'mine.png'), join(root, 'tree', 'linked.png'));
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('does not follow it out of the folder', async () => {
+    expect(await collectInputs(join(root, 'tree'))).toEqual([`${forward(root)}/tree/own.png`]);
+  });
+
+  it('does not follow it with a pattern either', async () => {
+    expect(await collectInputs(`${forward(root)}/tree/**/*.png`)).toEqual([`${forward(root)}/tree/own.png`]);
+  });
+});
+
 // A tree from someone else can arrive with links already in the output folder
 // (security scan 29.11.2026, F2): every writer would follow them out of --out.
 describe('prepareOutput', () => {

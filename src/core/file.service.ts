@@ -1,5 +1,5 @@
 import { copyFile, lstat, mkdir, stat, unlink } from 'node:fs/promises';
-import { dirname, isAbsolute, join, normalize, posix, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, normalize, parse, posix, relative, sep } from 'node:path';
 import { glob } from 'tinyglobby';
 import { toPosixPath } from '../utils/naming.js';
 
@@ -78,6 +78,9 @@ export const prepareOutput = async (output: string, outRoot: string): Promise<vo
  * A directory run skips `outDir` when it sits inside the input: the default output
  * folder usually does, and a second run would otherwise process the first one's
  * files into `optimized/optimized/`. A file named directly is always taken.
+ *
+ * Symbolic links met on the way are not followed: a supplied folder holding
+ * `photos/more -> ~/Pictures` would otherwise pull the person's own files into the output.
  */
 export const collectInputs = async (input: string | readonly string[], outDir?: string): Promise<string[]> => {
   if (typeof input !== 'string') {
@@ -90,14 +93,24 @@ export const collectInputs = async (input: string | readonly string[], outDir?: 
   if (onDisk?.isFile()) return [path];
   if (onDisk?.isDirectory()) {
     const output = outDir === undefined ? undefined : nestedPath(input, outDir);
-    const files = await glob('**/*', { cwd: input });
+    const files = await glob('**/*', { cwd: input, followSymbolicLinks: false });
     return files
       .filter((file) => output === undefined || !file.startsWith(`${output}/`))
       .map((file) => posix.join(path, file))
       .sort();
   }
 
-  const files = await glob(toPosixPath(input), { expandDirectories: true, absolute: isAbsolute(input) });
+  // Links are not followed, so a folder cannot pull in files from outside it. tinyglobby then
+  // finds nothing for an absolute pattern whose fixed part passes through a link (`/tmp` on
+  // macOS), so such a pattern goes from the disk root as cwd, where it is found.
+  const pattern = toPosixPath(input);
+  const disk = isAbsolute(input) ? parse(pattern).root : '';
+  const files = await glob(pattern.slice(disk.length), {
+    expandDirectories: true,
+    absolute: disk !== '',
+    followSymbolicLinks: false,
+    ...(disk === '' ? {} : { cwd: disk }),
+  });
   return files.sort();
 };
 
