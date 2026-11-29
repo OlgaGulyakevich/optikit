@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import type { Tool, ToolResult } from '../core/tool.js';
 import type { Ceiling } from './ffmpeg.tool.js';
@@ -32,6 +33,14 @@ export interface SharpJob {
 }
 
 /**
+ * Open a source from its bytes, never from its path. Given a path, librsvg resolves an SVG's
+ * `<image href>` and `xi:include` against the file's folder, so a logo from someone else could
+ * draw the `.env` or a private photo next to it into icons that get published. The content
+ * decides the format, not the name, so every source is read this way, not only `.svg`.
+ */
+const open = async (input: string) => sharp(await readFile(input), { autoOrient: true });
+
+/**
  * Strategy implementation for raster images (sharp). In-process: each job is a
  * single `sharp(...).toFile(...)`. Absolute dimensions for a `scale` are read
  * from the source here (IO), so the naming layer can stay pure.
@@ -39,7 +48,7 @@ export interface SharpJob {
 export class SharpTool implements Tool<SharpJob> {
   async run(job: SharpJob): Promise<ToolResult> {
     // Encoders drop the EXIF tag, so without this a phone photo comes out on its side.
-    const pipeline = sharp(job.input, { autoOrient: true });
+    const pipeline = await open(job.input);
 
     if (job.trim !== undefined) {
       pipeline.trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: job.trim });
@@ -86,7 +95,7 @@ export const renderAlpha = async (
 
 /** Render an image to a `side`×`side` square of raw RGBA, cropped the way the favicon sizes are. */
 export const renderRgba = async (input: string, side: number): Promise<Uint8Array> => {
-  const data = await sharp(input, { autoOrient: true }).resize(side, side, { fit: 'cover' }).ensureAlpha().raw().toBuffer();
+  const data = await (await open(input)).resize(side, side, { fit: 'cover' }).ensureAlpha().raw().toBuffer();
   return new Uint8Array(data);
 };
 

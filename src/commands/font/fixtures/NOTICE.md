@@ -1,0 +1,1 @@
+`Roboto-400.ttf`: a 3 KB subset of Roboto Regular, copied from the test data of [fontverter](https://github.com/papandreou/fontverter) 2.1.0. Roboto is by Christian Robertson for Google, licensed under the Apache License 2.0. Used only by the tests of `font`; not part of the published package.

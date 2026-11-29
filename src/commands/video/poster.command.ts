@@ -5,7 +5,7 @@ import { extractFrame, probeDuration, sampleGrayFrames, type Ceiling } from '../
 import { encodePlaceholder, saveContactSheet, saveWebp } from '../../tools/sharp.tool.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { ensureDir } from '../../core/file.service.js';
+import { prepareOutput } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import {
@@ -23,7 +23,7 @@ import {
   placeholderKey,
   type PlaceholderFile,
 } from '../../utils/placeholder.js';
-import { PLACEHOLDER_FILE, placeholderPath, readPlaceholders, writePlaceholders } from '../placeholder/placeholder-file.js';
+import { PLACEHOLDER_FILE, readPlaceholders, writePlaceholders } from '../placeholder/placeholder-file.js';
 import { posterSchema, type PosterConfig } from './video.schema.js';
 import { collectVideos } from './transcode.js';
 
@@ -66,16 +66,21 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
   const stem = basename(input, extname(input));
   const dir = join(config.out, relative(base, dirname(input)));
   const target = (suffix: string) => outputPath(config.out, join(dir, `${stem}${suffix}`), config.webNames);
+  /** The path for `suffix`, with its folder made and no link in the way. */
+  const prepared = async (suffix: string) => {
+    const path = target(suffix);
+    await prepareOutput(path, config.out, input);
+    return path;
+  };
   const encode = { ceiling: ceilingOf(config), quality: config.quality };
 
-  await ensureDir(dirname(target('-poster.webp')));
   const duration = await probeDuration(input);
 
   if (config.at !== undefined) {
     if (config.at >= duration) {
       throw new Error(`${input}: --at ${formatTimecode(config.at)} is past the end (${formatTimecode(duration)}).`);
     }
-    const output = target('-poster.webp');
+    const output = await prepared('-poster.webp');
     const frame = await extractFrame(input, config.at);
     const size = await saveWebp(frame, output, encode);
     logger.success(`${output} (${size.width}×${size.height}, frame at ${formatTimecode(config.at)})`);
@@ -85,7 +90,7 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
   if (config.candidates === undefined) {
     const best = pickBest(await scoreClip(input, duration, SAMPLES));
     if (!best) throw new Error(`${input}: no frame could be read.`);
-    const output = target('-poster.webp');
+    const output = await prepared('-poster.webp');
     const frame = await extractFrame(input, best.time);
     const size = await saveWebp(frame, output, encode);
     logger.success(
@@ -99,13 +104,13 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
 
   for (const [i, frame] of pickSpread(frames, config.candidates).entries()) {
     const image = await extractFrame(input, frame.time);
-    const output = target(`-poster-${i + 1}.webp`);
+    const output = await prepared(`-poster-${i + 1}.webp`);
     await saveWebp(image, output, encode);
     tiles.push({ image, label: `${i + 1} · ${formatTimecode(frame.time)}` });
     logger.success(`${output} (${formatTimecode(frame.time)})`);
   }
 
-  const sheet = target('-posters.jpg');
+  const sheet = await prepared('-posters.jpg');
   await saveContactSheet(tiles, sheet, { columns: 3, tileWidth: 360 });
   logger.info(
     `Contact sheet: ${sheet}. Keep the one you like and rename it to ${basename(target('-poster.webp'))}, or re-run with --at <time>; then delete the other candidates.`,
@@ -131,7 +136,7 @@ export const runPoster = async (raw: unknown): Promise<void> => {
   if (config.webNames) assertNoWebNameCollisions(files, base);
 
   // Read before any encoding: a file that is not ours should stop the run, not end it.
-  let placeholders = config.placeholder ? await readPlaceholders(placeholderPath(config.out)) : {};
+  let placeholders = config.placeholder ? await readPlaceholders(config.out) : {};
 
   const failed = await runBatch(files, (input) => input, async (input) => {
     placeholders = mergePlaceholders(placeholders, await makePosters(input, base, config));

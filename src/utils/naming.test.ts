@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { dirname, relative } from 'node:path';
 import { buildImageJobs, buildOgJobs, commonBaseDir, toPosixPath } from './naming.js';
 
 const opts = { inputBase: 'assets', outDir: 'optimized', quality: 80 };
@@ -93,6 +94,27 @@ describe('commonBaseDir', () => {
 
   it('returns "." for an empty list', () => {
     expect(commonBaseDir([])).toBe('.');
+  });
+
+  // 29.11.2026: `font ~/Library/Fonts/a.ttf /System/Library/Fonts/b.ttf` gave ".", and the
+  // outputs went to ../../../System/… — outside --out.
+  it('returns "/" for absolute files that share only the root, so outputs stay under --out', () => {
+    expect(commonBaseDir(['/Users/olga/Library/Fonts/a.ttf', '/System/Library/Fonts/b.ttf'])).toBe('/');
+  });
+
+  // Code review of 0.12.0, finding 5: `img ../shared/logo.png hero.png` gave ".", and the first
+  // output climbed out of --out, where it is now refused.
+  it('resolves files that climb out through ".." to different depths', () => {
+    const files = ['../shared/logo.png', 'hero.png'];
+    const base = commonBaseDir(files);
+
+    expect(files.every((file) => !relative(base, dirname(file)).startsWith('..'))).toBe(true);
+  });
+
+  it('resolves a mix of relative and absolute files, instead of escaping --out through ".."', () => {
+    const base = commonBaseDir(['assets/a.png', '/tmp/b.png']);
+    expect(base).toBe('/');
+    expect(relative(base, 'assets').startsWith('..')).toBe(false);
   });
 });
 

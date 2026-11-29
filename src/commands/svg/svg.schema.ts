@@ -18,3 +18,16 @@ export const svgSchema = z.object({
 });
 
 export type SvgConfig = z.infer<typeof svgSchema>;
+
+/** Validated config for `svg check` (argv boundary → SvgCheckConfig). */
+export const svgCheckSchema = z.object({
+  /** Input file, directory, or glob. */
+  input: inputSchema,
+  /**
+   * Fail an SVG that has no name of its own and is not marked decorative. Off by default: an
+   * icon set is usually named or hidden where each icon is used, not in the file.
+   */
+  requireName: z.boolean().default(false),
+});
+
+export type SvgCheckConfig = z.infer<typeof svgCheckSchema>;

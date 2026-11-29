@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { collectInputs } from './file.service.js';
+import { collectInputs, prepareOutput } from './file.service.js';
 
 // Names a person actually gives files, each one a glob metacharacter that used
 // to make the file invisible. All are legal on Windows too.
@@ -117,5 +118,104 @@ describe('collectInputs', () => {
 
   it('drops a leading ./ the way the glob results always did', async () => {
     expect(await collectInputs(`.${sep}${join(dir, 'plain.mp4')}`)).toEqual([`${forward(dir)}/plain.mp4`]);
+  });
+});
+
+// A client's folder can hold `photos/more -> ~/Pictures` (security scan 29.11.2026, F9): walked
+// through, the person's own photos would land in the output that goes back to the client.
+describe('collectInputs with a link inside the folder', () => {
+  let root: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'optikit-walk-'));
+    await mkdir(join(root, 'tree'));
+    await mkdir(join(root, 'private'));
+    await writeFile(join(root, 'tree', 'own.png'), '');
+    await writeFile(join(root, 'private', 'mine.png'), '');
+    await symlink(join(root, 'private'), join(root, 'tree', 'more'));
+    await symlink(join(root, 'private', 'mine.png'), join(root, 'tree', 'linked.png'));
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('does not follow it out of the folder', async () => {
+    expect(await collectInputs(join(root, 'tree'))).toEqual([`${forward(root)}/tree/own.png`]);
+  });
+
+  it('does not follow it with a pattern either', async () => {
+    expect(await collectInputs(`${forward(root)}/tree/**/*.png`)).toEqual([`${forward(root)}/tree/own.png`]);
+  });
+});
+
+// A tree from someone else can arrive with links already in the output folder
+// (security scan 29.11.2026, F2): every writer would follow them out of --out.
+describe('prepareOutput', () => {
+  let root: string;
+  let out: string;
+  let outside: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'optikit-out-'));
+    out = join(root, 'optimized');
+    outside = join(root, 'outside');
+    await mkdir(join(out, 'icons'), { recursive: true });
+    await mkdir(outside);
+    await writeFile(join(outside, 'victim.txt'), 'keep me');
+    await symlink(join(outside, 'victim.txt'), join(out, 'a.svg'));
+    await symlink(outside, join(out, 'linked'));
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('refuses a link at the output path', async () => {
+    await expect(prepareOutput(join(out, 'a.svg'), out)).rejects.toThrow(/symbolic link: optikit does not write through one\. Remove it, or pick another --out\.$/);
+  });
+
+  it('refuses a linked folder on the way, before making anything inside it', async () => {
+    await expect(prepareOutput(join(out, 'linked', 'deep', 'b.svg'), out)).rejects.toThrow(/symbolic link/);
+
+    expect(await readdir(outside)).toEqual(['victim.txt']);
+  });
+
+  it('refuses a path outside the output folder', async () => {
+    await expect(prepareOutput(join(root, 'c.svg'), out)).rejects.toThrow(/outside/);
+  });
+
+  // `optimized -> ~` shipped in a repository: the default --out is relative, so it is the supplier's.
+  it('refuses a relative output folder that is itself a link', async () => {
+    await symlink(outside, join(root, 'linked-out'));
+    const cwd = process.cwd();
+    process.chdir(root);
+    try {
+      // Laravel's public/storage is a link on purpose (code review of 0.12.0, finding 9): the
+      // message names the way round it.
+      await expect(prepareOutput(join('linked-out', 'e.svg'), 'linked-out')).rejects.toThrow(/symbolic link.*absolute path/);
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  // `trim icons --out icons` (code review of 0.12.0): sharp reads the source into memory now, so
+  // its own "same file" check is gone, and the output landed on the source.
+  it('refuses an output that is the source file itself', async () => {
+    await mkdir(join(out, 'same'), { recursive: true });
+    const source = join(out, 'same', 'own.png');
+    await writeFile(source, 'source');
+
+    await expect(prepareOutput(source, out, source)).rejects.toThrow(/source/);
+  });
+
+  it('lets a run write next to its source', async () => {
+    await expect(prepareOutput(join(out, 'same', 'own.webp'), out, join(out, 'same', 'own.png'))).resolves.toBeUndefined();
+  });
+
+  it('makes the missing folders for a plain path', async () => {
+    await prepareOutput(join(out, 'icons', 'new', 'd.svg'), out);
+
+    expect(await readdir(join(out, 'icons'))).toEqual(['new']);
   });
 });

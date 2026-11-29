@@ -1,0 +1,31 @@
+{
+  "name": "optikit",
+  "displayName": "optikit",
+  "version": "0.12.0",
+  "description": "Skills and a check for the assets frameworks leave to you: video, posters, favicons, SVG, fonts and icons. After the agent writes an SVG, an HTML page or a clip, a hook runs optikit check on it. Needs the optikit CLI installed for the machine (npm i -g @gulyakevich/optikit, or Volta) and, for video, ffmpeg.",
+  "author": {
+    "name": "Olga Gulyakevich",
+    "url": "https://github.com/OlgaGulyakevich"
+  },
+  "homepage": "https://github.com/OlgaGulyakevich/optikit",
+  "repository": "https://github.com/OlgaGulyakevich/optikit",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/OlgaGulyakevich/optikit#readme",
+  "supportUrl": "https://github.com/OlgaGulyakevich/optikit/issues",
+  "license": "MIT",
+  "keywords": [
+    "frontend",
+    "web-assets",
+    "video",
+    "faststart",
+    "favicon",
+    "svg",
+    "accessibility",
+    "fonts",
+    "woff2",
+    "icons"
+  ],
+  "network": {
+    "hosts": []
+  }
+}

@@ -90,6 +90,12 @@ Then ask in your own words:
 
 Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on Node 24 or later.
 
+**In Claude Code, as a plugin.** It brings the three skills and a hook: after the agent writes an SVG, an HTML page or a clip, `optikit check` runs on that file, and a defect goes back to the agent to fix. The CLI itself still comes from npm, and the hook uses only a machine-wide install (`npm i -g @gulyakevich/optikit` or Volta): it runs without asking, so it never runs a binary from the project folder.
+
+```text
+/plugin install optikit --marketplace OlgaGulyakevich/optikit
+```
+
 <details>
 <summary><b>Install by hand, and update</b></summary>
 
@@ -129,8 +135,11 @@ Put the check into the build:
 | `placeholder` | tiny recognisable images and aspect ratios, as JSON |
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
+| `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
+| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
+| `check` | one pass over the folder your site serves: every defect above, exit 1 if any; `--json` for scripts and agents |
 | `skill` | the instructions for your coding agent |
 
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
@@ -153,16 +162,13 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 - Sources are never changed. Output mirrors the input inside `--out`, and a second run skips its own output.
 - Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
-- TypeScript strict, four engines (sharp, ffmpeg, svgo, png-to-ico) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
+- No network, no shell: files are read and new ones written, ffmpeg gets its arguments as an array, SVG loses its scripts. Releases come from GitHub Actions with provenance and no npm token. More in [SECURITY.md](SECURITY.md).
+- TypeScript strict, five engines (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
 
 ## What's next
 
 Ideas for later. None is promised.
 
-- **`svg check`.** A gate for CI, like `video check`. It fails on an SVG that has no name for a screen reader, or an `aria` reference that points nowhere.
-- **`dims`.** Writes `width` and `height` into your markup, so the page stops jumping while images load.
-- **`font`.** Cuts a font down to the characters you use and writes woff2.
-- **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows.
 - **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
 
 If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.

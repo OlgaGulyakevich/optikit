@@ -5,7 +5,7 @@ import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { describeShrink } from '../../utils/file-size.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir } from '../../core/file.service.js';
+import { collectInputs, prepareOutput } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import type { ResolvedVideo } from './resolve-preset.js';
@@ -46,7 +46,7 @@ export const transcodeVideos = async (
       ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
     };
 
-    await ensureDir(dirname(output));
+    await prepareOutput(output, outDir, input);
     await tool.run(job);
     const [before, after] = await Promise.all([stat(input), stat(output)]);
     logger.success(`${output} (${describeShrink(before.size, after.size)})`);

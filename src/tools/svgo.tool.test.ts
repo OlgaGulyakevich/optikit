@@ -1,5 +1,8 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { SvgParseError, hasExecutableContent, optimizeSvg } from './svgo.tool.js';
+import { SvgParseError, SvgoTool, hasExecutableContent, optimizeSvg } from './svgo.tool.js';
 
 describe('SvgParseError', () => {
   it('names the file svgo itself never mentions', () => {
@@ -38,6 +41,11 @@ describe('hasExecutableContent', () => {
     ['handler with spaces', '<svg><rect onclick = "go()"/></svg>'],
     ['javascript: link', '<svg><a href="javascript:go()"><rect/></a></svg>'],
     ['uppercase', '<svg><SCRIPT>alert(1)</SCRIPT></svg>'],
+    // What a text pattern cannot see but svgo removes (security scan 29.11.2026, F1/F3).
+    ['a prefixed script', '<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>'],
+    ['srcdoc in foreignObject', '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"/></foreignObject></svg>'],
+    ['javascript: as a character reference', '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="&#106;avascript:alert(1)"><rect/></a></svg>'],
+    ['javascript: split by a tab', '<svg xmlns="http://www.w3.org/2000/svg"><a href="java&#9;script:alert(1)"><rect/></a></svg>'],
   ])('flags %s', (_label, svg) => {
     expect(hasExecutableContent(svg)).toBe(true);
   });
@@ -49,6 +57,24 @@ describe('hasExecutableContent', () => {
     ['a word starting with on', '<svg><title>Onion</title><rect/></svg>'],
   ])('leaves %s alone', (_label, svg) => {
     expect(hasExecutableContent(svg)).toBe(false);
+  });
+});
+
+// The scan's file: the script hides from a text check, and the quotes make svgo's output
+// larger than the source, so keep-smaller would copy the original back.
+describe('SvgoTool forbids putting the original back', () => {
+  it('when svgo removed a script that the text does not show', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'optikit-svgo-'));
+    const input = join(dir, 'logo.svg');
+    await writeFile(
+      input,
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><s:script>alert(1)</s:script><text y="9">${'"'.repeat(30)}</text></svg>`,
+    );
+
+    const result = await new SvgoTool().run({ input, output: join(dir, 'out.svg') });
+    await rm(dir, { recursive: true, force: true });
+
+    expect(result.preserveOutput).toBe(true);
   });
 });
 

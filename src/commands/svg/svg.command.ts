@@ -6,17 +6,18 @@ import type { ToolResult } from '../../core/tool.js';
 import type { SvgoJob } from '../../tools/svgo.tool.js';
 import { createTool } from '../../core/tool.factory.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir, keepSmaller } from '../../core/file.service.js';
+import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { svgSchema } from './svg.schema.js';
+import { registerSvgCheck } from './check.command.js';
 
 /** `svg` — optimize/minify SVG files with svgo (default preset). */
 export const svgCommand: CliCommand = {
   name: 'svg',
 
   register(program: Program): void {
-    program
+    const svg = program
       .command('svg <input...>')
       .description('Optimize/minify SVG files with svgo (default preset).')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
@@ -25,6 +26,7 @@ export const svgCommand: CliCommand = {
       .action(async (input: string[], options: Record<string, unknown>) => {
         await svgCommand.run({ input, ...options });
       });
+    registerSvgCheck(svg);
   },
 
   async run(raw: unknown): Promise<void> {
@@ -51,7 +53,7 @@ export const svgCommand: CliCommand = {
         config.webNames,
       );
       const job: SvgoJob = { input, output, keepScripts: config.keepScripts };
-      await ensureDir(dirname(output));
+      await prepareOutput(output, config.out, input);
 
       let result: ToolResult;
       try {

@@ -133,6 +133,18 @@ optikit svg ./icons --keep-scripts          # keep interactive/animated SVGs int
 - **Executable content is removed by default**: `<script>`, `on*` handlers and `javascript:` links. svgo does not do this on its own, and an optimized SVG usually goes straight onto a page, where an inline `<script>` runs with the page's origin. Each affected file is named in the output, so nothing vanishes silently. Pass `--keep-scripts` if the SVG is meant to be interactive. This is a safe default, **not a sanitizer**: for SVG from an untrusted source, sanitize properly (e.g. DOMPurify) before putting it on a page.
 - A file svgo cannot parse is reported by name and **skipped**; the rest of the batch still runs, and the command exits non-zero so CI notices.
 
+## `svg check`: fail a build on an SVG a screen reader would skip
+
+```bash
+optikit svg check ./src/icons                  # ✓ per file, exit 1 if any fails
+optikit svg check ./public/art --require-name  # files placed as is must carry a name
+```
+
+- Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name, unless the SVG is hidden with `aria-hidden="true"` (as Font Awesome writes its icons).
+- An SVG with no name of its own passes by default and is counted in a summary line: an icon set is usually named (`aria-label`) or hidden (`aria-hidden="true"`) where each icon is used. `--require-name` fails it, for SVGs that land on the page as they are.
+- An SVG with `aria-hidden="true"`, `role="presentation"` or `role="none"` is decorative and passes.
+- Also exits non-zero when **nothing was found**, like `video check`. Writes nothing.
+
 ## `favicon`: full favicon set from one image
 
 ```bash
@@ -163,6 +175,21 @@ video.addEventListener('play', () => {
   });
 });
 ```
+
+## `font`: a font file → woff2, cut to the characters you use
+
+```bash
+optikit font ./fonts/brand --out public/fonts                          # every glyph, as woff2
+optikit font ./fonts/brand --subset latin,cyrillic --out public/fonts  # only those characters
+```
+
+- For the font file a client or a designer sends (TTF, OTF, WOFF). A font from Google Fonts or Fontsource already comes as woff2 cut by script: leave it.
+- Measured on Inter (variable, 875 KB TTF): 339 KB as woff2 with every glyph, 123 KB with `--subset latin,cyrillic`. Manrope: 167 KB → 52 KB → 33 KB.
+- Subsets: `latin`, `latin-ext`, `cyrillic`, `cyrillic-ext`, `greek`, after the ones Google Fonts serves. Several go into one file. A variable font keeps its axes; its OpenType features (`calt`, `case`, stylistic sets) are kept.
+- Writes `fonts.css` next to the fonts: one `@font-face` per file, with the family, weight (a range for a variable font) and style read from the font itself, `font-display: swap`, and the `unicode-range` of the subset. A later run into the same `--out` keeps the rules already there and replaces only those of the fonts it writes again, so fonts can arrive one at a time. A `fonts.css` that optikit did not write is left alone: the run stops before converting anything.
+- The font's copyright and licence text (`name` 0, 13, 14) are kept: the subsetter drops them by default.
+- ⚠ when the font marks itself as not embeddable (OS/2 `fsType`). optikit cannot read a licence; it says what the file says, and the font is still written.
+- Engine: HarfBuzz (`subset-font`, WebAssembly), no native build.
 
 ## `trim`: crop transparent padding
 
@@ -231,6 +258,27 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 - **Illustrations with decorative strokes** (rays, sparks): report only.
 - **Sets already aligned by their authors** (Lucide, Phosphor, SF Symbols): don't fix, or you correct them twice.
 
+## `check`: one pass over the folder your site serves
+
+```bash
+optikit check public                 # ✖ per defect, exit 1 if any
+optikit check dist --skip dims       # leave a kind out
+optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }] }
+```
+
+Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a matter of taste:
+
+| Kind | What fails |
+| --- | --- |
+| `faststart` | an mp4, m4v or mov whose index sits after the media, so the first play waits for the whole file |
+| `svg` | an `aria` reference to an id the file lacks, a name without `role="img"`, `role="img"` without a name (as `svg check`) |
+| `name` | a file or folder name with a space, `#`, `?`, `%` or a letter outside ASCII: the link breaks or 404s |
+| `dims` | an `<img>` or `<video>` in built HTML without `width` and `height`. Unless CSS sizes its box, the page jumps when it loads; when it does, `--skip dims` |
+
+- `node_modules` and dot folders are skipped. Point it at what the site serves (`public/`, `dist/`), not at the project root.
+- Exits non-zero when **nothing was found**, like `video check`.
+- `--json` prints the report on stdout and nothing else there; the exit code is the same. It is what a CI step, a hook or a coding agent reads.
+
 ## Presets (video resolution ceilings)
 
 | Preset | Long side at most | Wide clip | Vertical clip |
@@ -245,6 +293,7 @@ The ceiling is on the longer side, so a vertical phone clip is capped as a wide 
 Every command reads a file, a folder or a glob, writes to `--out`, and checks what it wrote before it reports it.
 
 - **Sources are never modified.** Output goes to `--out` (default `optimized/`), mirroring the input's structure, ready to drop into your project.
+- **No write goes through a symbolic link.** A link at an output, at a folder on the way to it, or in a relative `--out` stops the run, so a cloned repository cannot aim `optimized/` elsewhere. When the link is your project's own (Laravel's `public/storage`), pass `--out` as an absolute path: that is used as it resolves. An output that is the source itself (`--out` set to the input folder) is refused too.
 - **keep-smaller:** for same-format re-encodes (SVG, `@2x` originals), if the optimized file isn't smaller than the source, the original is kept, so optimizing never makes a file worse.
 - **Phone photos stay upright.** The EXIF rotation tag is applied before encoding, because encoders drop it without turning the pixels.
 - **One bad file does not stop the batch.** It is named, the rest still run, and the command exits 1 at the end.

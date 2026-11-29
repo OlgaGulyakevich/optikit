@@ -6,7 +6,7 @@ import type { SharpFormat, SharpJob } from '../../tools/sharp.tool.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir } from '../../core/file.service.js';
+import { collectInputs, prepareOutput } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { trimSchema } from './trim.schema.js';
@@ -61,7 +61,7 @@ export const trimCommand: CliCommand = {
         ...(ext.toLowerCase() === '.webp' ? { quality: 90 } : {}),
       };
 
-      await ensureDir(dirname(output));
+      await prepareOutput(output, config.out, input);
       await tool.run(job);
       logger.success(output);
     });

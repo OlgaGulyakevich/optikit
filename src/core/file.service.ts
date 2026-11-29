@@ -1,5 +1,5 @@
-import { copyFile, mkdir, stat, unlink } from 'node:fs/promises';
-import { isAbsolute, normalize, posix, relative, sep } from 'node:path';
+import { copyFile, lstat, mkdir, stat, unlink } from 'node:fs/promises';
+import { dirname, isAbsolute, join, normalize, parse, posix, relative, sep } from 'node:path';
 import { glob } from 'tinyglobby';
 import { toPosixPath } from '../utils/naming.js';
 
@@ -25,16 +25,55 @@ export const deleteFileIfExists = async (path: string): Promise<void> => {
   }
 };
 
-/** Create `dir` and any missing parents. Idempotent — a no-op when it exists. */
-export const ensureDir = async (dir: string): Promise<void> => {
-  await mkdir(dir, { recursive: true });
-};
-
 /** `dir` relative to `base` when it sits strictly inside it, otherwise undefined. */
 const nestedPath = (base: string, dir: string): string | undefined => {
   const path = relative(base, dir);
   const outside = path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path);
   return outside ? undefined : toPosixPath(path);
+};
+
+/**
+ * Make the folder for `output`, refusing to write through a symbolic link.
+ *
+ * A tree from someone else (a cloned repository, a client's archive) can arrive
+ * with links already in the output folder, `optimized/a.svg -> ~/.zshrc`, and
+ * every writer (fs, sharp, ffmpeg) follows them. Each step from `outRoot` down
+ * to the file itself is checked before any folder is made, so nothing is
+ * created behind a link either. A relative `outRoot` is checked the same way
+ * from the working folder: the default `optimized` can arrive as a link too.
+ * An absolute one is used as it resolves: the person typed it, and `/tmp` on
+ * macOS is itself a link.
+ *
+ * With `source`, an output that is that very file (`trim icons --out icons`) is refused too:
+ * sources are never changed. Compared by device and inode, so `A.png` against `a.png` on a
+ * case-insensitive disk counts as the same file.
+ *
+ * @throws Error naming the link or the source, or when `output` is not inside `outRoot`
+ */
+export const prepareOutput = async (output: string, outRoot: string, source?: string): Promise<void> => {
+  const steps = nestedPath(outRoot, output);
+  if (steps === undefined) throw new Error(`${output}: outside the output folder "${outRoot}", not written.`);
+
+  const absolute = isAbsolute(outRoot);
+  const rootSteps = absolute ? [] : toPosixPath(normalize(outRoot)).split('/');
+  let path = absolute ? outRoot : '';
+  for (const [i, step] of [...rootSteps, ...steps.split('/')].entries()) {
+    path = path === '' ? step : join(path, step);
+    const stats = await lstat(path).catch(() => undefined);
+    if (stats === undefined) break; // nothing deeper exists either
+    if (!stats.isSymbolicLink()) continue;
+    // A link in the --out path itself can be the project's own (Laravel's public/storage): an
+    // absolute --out is used as it resolves, so that is the way round it.
+    const own = i < rootSteps.length ? ' If the link is yours, pass --out as an absolute path.' : '';
+    throw new Error(`${path} is a symbolic link: optikit does not write through one. Remove it, or pick another --out.${own}`);
+  }
+  await mkdir(dirname(output), { recursive: true });
+
+  if (source === undefined) return;
+  const [out, src] = await Promise.all([stat(output).catch(() => undefined), stat(source)]);
+  if (out !== undefined && out.dev === src.dev && out.ino === src.ino) {
+    throw new Error(`${output} is the source file itself: optikit does not change sources. Pick another --out.`);
+  }
 };
 
 /**
@@ -51,6 +90,9 @@ const nestedPath = (base: string, dir: string): string | undefined => {
  * A directory run skips `outDir` when it sits inside the input: the default output
  * folder usually does, and a second run would otherwise process the first one's
  * files into `optimized/optimized/`. A file named directly is always taken.
+ *
+ * Symbolic links met on the way are not followed: a supplied folder holding
+ * `photos/more -> ~/Pictures` would otherwise pull the person's own files into the output.
  */
 export const collectInputs = async (input: string | readonly string[], outDir?: string): Promise<string[]> => {
   if (typeof input !== 'string') {
@@ -63,14 +105,24 @@ export const collectInputs = async (input: string | readonly string[], outDir?: 
   if (onDisk?.isFile()) return [path];
   if (onDisk?.isDirectory()) {
     const output = outDir === undefined ? undefined : nestedPath(input, outDir);
-    const files = await glob('**/*', { cwd: input });
+    const files = await glob('**/*', { cwd: input, followSymbolicLinks: false });
     return files
       .filter((file) => output === undefined || !file.startsWith(`${output}/`))
       .map((file) => posix.join(path, file))
       .sort();
   }
 
-  const files = await glob(toPosixPath(input), { expandDirectories: true, absolute: isAbsolute(input) });
+  // Links are not followed, so a folder cannot pull in files from outside it. tinyglobby then
+  // finds nothing for an absolute pattern whose fixed part passes through a link (`/tmp` on
+  // macOS), so such a pattern goes from the disk root as cwd, where it is found.
+  const pattern = toPosixPath(input);
+  const disk = isAbsolute(input) ? parse(pattern).root : '';
+  const files = await glob(pattern.slice(disk.length), {
+    expandDirectories: true,
+    absolute: disk !== '',
+    followSymbolicLinks: false,
+    ...(disk === '' ? {} : { cwd: disk }),
+  });
   return files.sort();
 };
 

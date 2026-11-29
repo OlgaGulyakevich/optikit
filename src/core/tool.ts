@@ -1,11 +1,11 @@
 /**
  * Core contracts for the engine layer (Strategy pattern).
- * Each engine (sharp / ffmpeg / svgo / ico) implements `Tool` for its own job type;
+ * Each engine (sharp / ffmpeg / svgo / ico / harfbuzz) implements `Tool` for its own job type;
  * the factory maps an `Engine` value to the matching concrete tool.
  */
 
 /** Supported optimization engines. Acts as the discriminator the factory routes on. */
-export type Engine = 'sharp' | 'ffmpeg' | 'svgo' | 'ico';
+export type Engine = 'sharp' | 'ffmpeg' | 'svgo' | 'ico' | 'harfbuzz';
 
 /** Result of running one job: the paths of the files an engine produced. */
 export interface ToolResult {

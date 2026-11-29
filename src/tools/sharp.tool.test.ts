@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -43,6 +43,38 @@ describe('encodePlaceholder', () => {
   it('never enlarges a frame smaller than the requested width', async () => {
     const { placeholder } = await encodePlaceholder(await frame(40, 40), { ...options, width: 64 });
     expect((await decodedSize(placeholder)).width).toBe(40);
+  });
+});
+
+// A logo from a client can point at the files next to it (security scan 29.11.2026, F7). Opened by
+// path, librsvg resolves `href` and `xi:include` against its folder, and drew them into the icons.
+describe('an SVG that refers to the files next to it', () => {
+  const LOGO =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#fff"/><image href="secret.png" width="64" height="64"/></svg>';
+  let dir: string;
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'optikit-svgref-'));
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#ff0000' } }).png().toFile(join(dir, 'secret.png'));
+    await writeFile(join(dir, 'logo.svg'), LOGO);
+  });
+
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('is drawn without them by the tool', async () => {
+    const output = join(dir, 'icon.png');
+    await new SharpTool().run({ input: join(dir, 'logo.svg'), output, format: 'png' });
+
+    const { data } = await sharp(output).raw().toBuffer({ resolveWithObject: true });
+    expect([...data.subarray(0, 3)]).toEqual([255, 255, 255]);
+  });
+
+  it('is drawn without them for the favicon colour check', async () => {
+    const rgba = await renderRgba(join(dir, 'logo.svg'), 16);
+
+    expect([...rgba.subarray(0, 3)]).toEqual([255, 255, 255]);
   });
 });
 

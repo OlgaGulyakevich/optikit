@@ -20,9 +20,9 @@ export default tseslint.config(
     },
   },
 
-  // This config file is plain JS, not in the TS project — skip type-aware rules.
+  // Plain JS outside the TS project (this config, the plugin hook): skip type-aware rules.
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
 );

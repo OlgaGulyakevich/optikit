@@ -2,6 +2,36 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
+## [Unreleased]
+
+### Added
+
+- `font`: a font file a client or a designer sends (TTF, OTF, WOFF) becomes woff2, optionally cut to `--subset latin,cyrillic` (also `latin-ext`, `cyrillic-ext`, `greek`), with `fonts.css` holding the `@font-face` rules read from the font itself. Inter, a 875 KB variable TTF, came out at 339 KB with every glyph and 123 KB with Latin and Cyrillic; its axes, OpenType features and licence text were kept. A font that marks itself as not embeddable gets a warning.
+- `check`: one pass over the folder a site serves, reporting a clip that is not faststart, an SVG a screen reader would skip, a file or folder name that breaks a link, and an `<img>` or `<video>` in built HTML without `width` and `height`. Report only, exit 1 on any defect; `--skip` leaves kinds out, `--json` prints one object for scripts, hooks and agents.
+- `svg check`: fails an `aria` reference to an id the file lacks, a name without `role="img"`, and `role="img"` without a name, except in an SVG hidden with `aria-hidden="true"`. An SVG with no name of its own passes by default, since icon sets are named where they are used; `--require-name` fails it.
+- A Claude Code plugin: `/plugin install optikit --marketplace OlgaGulyakevich/optikit` brings the skills and a hook that runs `check` on each SVG, HTML page or clip the agent writes.
+- `SECURITY.md`: how to report a vulnerability, and what optikit does with files.
+
+### Fixed
+
+- `font` run again into the same `--out` (Regular now, Bold next week) overwrote `fonts.css` and dropped the earlier rules. The rules already there are now kept, a font written again gets its rule replaced, and a `fonts.css` that optikit did not write stops the run before any font is converted.
+- `check` found nothing when its path went through `..` or sat inside a hidden folder (a worktree under `.claude/`), and it never named a bad folder that held every file. Hidden folders and `node_modules` are now skipped only below the input, and folder names are judged from the input folder.
+- With inputs from different top-level folders (`~/Library/Fonts` and `/System/Library/Fonts`), or relative and absolute paths mixed, outputs were written outside `--out`. They now stay under it, for every command, and so do inputs that climb through `..` to different depths (`../shared/logo.png hero.png`).
+- A control character in a file name or in a font's name reached the terminal, and a newline in a font's name broke out of the CSS string in `fonts.css`. Both are now dropped or escaped.
+
+### Security
+
+- A run with `--out` pointing at the input folder (`trim icons --out icons`) overwrote the sources. An output that is the source file itself is now refused before anything is written, for every command.
+- `svg`: a script that a text check cannot see (`<s:script>`, `srcdoc` inside `<foreignObject>`, `&#106;avascript:`) was removed by svgo and then copied back with the original, when the original was the smaller file. The decision now asks svgo's own parse, and the file is reported as stripped.
+- Every command that writes followed a symbolic link already sitting in the output folder, so a cloned repository or a client's archive could overwrite a file outside `--out` (`optimized/a.svg -> ~/.zshrc`). A link at the output path, at a folder on the way to it, or at a relative `--out` itself (the default `optimized` can arrive as a link) is now refused before anything is written. An absolute `--out` is used as it resolves, which is the way round for a link that is the project's own (Laravel's `public/storage`); the error says so. The pass log of `video compress --max` moved out of the output folder into a temporary folder of its own.
+- The plugin hook found `optikit` by its bare name, so a binary from the open project could still run without a prompt: through a relative or project folder on `PATH`, or through Volta, whose shim runs the project's own copy when the project lists optikit as a dependency. The hook now walks `PATH` itself, skips those folders, starts optikit outside the project, and hands it the same cleaned `PATH`, so optikit's `#!/usr/bin/env node` cannot find a project `node` either. The hook itself starts from `/`.
+- Video commands handed ffmpeg file names as they were found, and ffmpeg reads a leading `scheme:` as a protocol: a folder named `file:` in a supplied tree made it read a file anywhere on the disk, and `http:` would open a connection. ffmpeg and ffprobe now get absolute paths, only the `file` protocol, a demuxer fixed by the extension (a `clip.mp4` that holds a playlist no longer opens), and no stdin. On Windows they were also looked up in the working folder before `PATH`, so a project could ship its own `ffmpeg.exe`; now only absolute `PATH` entries count.
+- `favicon` (and every image command) opened the source by its path, so librsvg resolved an SVG's `<image href>` and `xi:include` against its folder: a logo could draw a neighbouring `.env` or photo into icons that get published. Sources are now read as bytes, which leaves an SVG nothing to resolve against.
+- A folder given as input was walked through the symbolic links inside it, so `photos/more -> ~/Pictures` in a client's folder put the person's own photos into the output. Links met on the way are no longer followed; a file or folder named directly still is.
+- A line feed in a file name let the rest of the name print as a line of its own, one that could pass for optikit's (`✓ all 40 icons centred`) or for a CI log command. Every line of a message after the first is now indented.
+- commander's own errors (`too many arguments`, `unknown command`) echoed the arguments raw, so a file name brought in by an unquoted `*.png` could drive the terminal with escape sequences. They now pass the same filter as every other message, line feeds included.
+- The plugin hook passed text from the checked SVG (the ids an `aria-*` attribute names) to the agent unquoted, followed by an instruction to fix, so a sentence planted in an id arrived as the plugin's own feedback. `svg check` now quotes each id with its quotes and backslashes escaped, cuts it at 32 characters and names at most three; the hook says that quoted parts come from the file, drops control characters and shows at most ten lines of 200 characters.
+
 ## [0.11.1] - 2026-11-29
 
 ### Fixed

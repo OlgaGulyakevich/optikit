@@ -1,4 +1,4 @@
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { SharpFormat, SharpJob } from '../tools/sharp.tool.js';
 import { avifQualityFor } from './avif-quality.js';
 
@@ -159,10 +159,19 @@ export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): S
 
 /**
  * Longest common parent directory of `files` — the base for mirroring the input
- * structure under the out dir. Returns '.' when the files share no parent.
+ * structure under the out dir. Returns '.' when relative files share no parent,
+ * and '/' when absolute files share only the root.
+ *
+ * Mixed relative and absolute files are compared resolved: compared as given, they
+ * share nothing, '.' comes back, and an absolute file's output path climbs out of
+ * the out dir through '..'. So are relative files that go up through '..'
+ * (`../shared/logo.png` beside `hero.png`), for the same reason.
  */
 export const commonBaseDir = (files: readonly string[]): string => {
-  const dirs = files.map((file) => dirname(file).split('/'));
+  const mixed = files.some((file) => isAbsolute(file)) && !files.every((file) => isAbsolute(file));
+  const climbs = files.some((file) => toPosixPath(file).split('/').includes('..'));
+  const paths = mixed || climbs ? files.map((file) => toPosixPath(resolve(file))) : files;
+  const dirs = paths.map((file) => dirname(file).split('/'));
   const [first, ...rest] = dirs;
   if (!first) return '.';
 
@@ -173,6 +182,8 @@ export const commonBaseDir = (files: readonly string[]): string => {
     common = common.slice(0, i);
   }
 
+  // ['', …] is an absolute path; ['' ] alone is the root itself.
+  if (common.length === 1 && common[0] === '') return '/';
   const base = common.join('/');
   return base === '' ? '.' : base;
 };

@@ -9,7 +9,7 @@ import type { Ceiling } from '../../tools/ffmpeg.tool.js';
 import { encodePlaceholder } from '../../tools/sharp.tool.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { PLACEHOLDER_QUALITY, mergePlaceholders, placeholderKey } from '../../utils/placeholder.js';
-import { PLACEHOLDER_FILE, placeholderPath, readPlaceholders, writePlaceholders } from './placeholder-file.js';
+import { PLACEHOLDER_FILE, readPlaceholders, writePlaceholders } from './placeholder-file.js';
 import { placeholderConfigSchema } from './placeholder.schema.js';
 
 /** Includes WebP and AVIF: the images a page already serves are the ones that need this. */
@@ -47,7 +47,7 @@ export const placeholderCommand: CliCommand = {
     }
 
     // Read before any encoding: a file that is not ours should stop the run, not end it.
-    let placeholders = await readPlaceholders(placeholderPath(config.out));
+    let placeholders = await readPlaceholders(config.out);
     const base = commonBaseDir(files);
     const { width } = config;
 
