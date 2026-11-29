@@ -293,6 +293,7 @@ The ceiling is on the longer side, so a vertical phone clip is capped as a wide 
 Every command reads a file, a folder or a glob, writes to `--out`, and checks what it wrote before it reports it.
 
 - **Sources are never modified.** Output goes to `--out` (default `optimized/`), mirroring the input's structure, ready to drop into your project.
+- **No write goes through a symbolic link.** A link at an output, at a folder on the way to it, or in a relative `--out` stops the run, so a cloned repository cannot aim `optimized/` elsewhere. When the link is your project's own (Laravel's `public/storage`), pass `--out` as an absolute path: that is used as it resolves. An output that is the source itself (`--out` set to the input folder) is refused too.
 - **keep-smaller:** for same-format re-encodes (SVG, `@2x` originals), if the optimized file isn't smaller than the source, the original is kept, so optimizing never makes a file worse.
 - **Phone photos stay upright.** The EXIF rotation tag is applied before encoding, because encoders drop it without turning the pixels.
 - **One bad file does not stop the batch.** It is named, the rest still run, and the command exits 1 at the end.
