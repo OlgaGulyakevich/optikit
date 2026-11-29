@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Tool, ToolResult } from '../core/tool.js';
 
 /**
@@ -122,9 +124,16 @@ const runFfmpeg = (args: string[]): Promise<void> =>
     });
   });
 
-/** Two-pass encode at a target video bitrate — accurate size control. */
+/**
+ * Two-pass encode at a target video bitrate — accurate size control.
+ *
+ * The pass log lives in a folder of its own from `mkdtemp`, not next to the output: x264 opens
+ * its `.temp` names by a fixed pattern, so a link planted at that name in the output folder
+ * would be written through.
+ */
 const runTwoPass = async (job: BitrateJob): Promise<void> => {
-  const passlog = `${job.output}.passlog`;
+  const logDir = await mkdtemp(join(tmpdir(), 'optikit-passlog-'));
+  const passlog = join(logDir, 'pass');
   const shared = [
     '-i',
     job.input,
@@ -145,8 +154,7 @@ const runTwoPass = async (job: BitrateJob): Promise<void> => {
     // Pass 1 writes nothing (`-f null`), so faststart only belongs to pass 2.
     await runFfmpeg(['-y', ...shared, '-pass', '2', ...audioArgs(job), ...FASTSTART, job.output]);
   } finally {
-    await rm(`${passlog}-0.log`, { force: true });
-    await rm(`${passlog}-0.log.mbtree`, { force: true });
+    await rm(logDir, { recursive: true, force: true });
   }
 };
 

@@ -6,7 +6,7 @@ import type { ToolResult } from '../../core/tool.js';
 import type { SvgoJob } from '../../tools/svgo.tool.js';
 import { createTool } from '../../core/tool.factory.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir, keepSmaller } from '../../core/file.service.js';
+import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { svgSchema } from './svg.schema.js';
@@ -53,7 +53,7 @@ export const svgCommand: CliCommand = {
         config.webNames,
       );
       const job: SvgoJob = { input, output, keepScripts: config.keepScripts };
-      await ensureDir(dirname(output));
+      await prepareOutput(output, config.out);
 
       let result: ToolResult;
       try {

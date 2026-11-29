@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { collectInputs } from './file.service.js';
+import { collectInputs, prepareOutput } from './file.service.js';
 
 // Names a person actually gives files, each one a glob metacharacter that used
 // to make the file invisible. All are legal on Windows too.
@@ -117,5 +118,48 @@ describe('collectInputs', () => {
 
   it('drops a leading ./ the way the glob results always did', async () => {
     expect(await collectInputs(`.${sep}${join(dir, 'plain.mp4')}`)).toEqual([`${forward(dir)}/plain.mp4`]);
+  });
+});
+
+// A tree from someone else can arrive with links already in the output folder
+// (security scan 29.11.2026, F2): every writer would follow them out of --out.
+describe('prepareOutput', () => {
+  let root: string;
+  let out: string;
+  let outside: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'optikit-out-'));
+    out = join(root, 'optimized');
+    outside = join(root, 'outside');
+    await mkdir(join(out, 'icons'), { recursive: true });
+    await mkdir(outside);
+    await writeFile(join(outside, 'victim.txt'), 'keep me');
+    await symlink(join(outside, 'victim.txt'), join(out, 'a.svg'));
+    await symlink(outside, join(out, 'linked'));
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('refuses a link at the output path', async () => {
+    await expect(prepareOutput(join(out, 'a.svg'), out)).rejects.toThrow(/symbolic link/);
+  });
+
+  it('refuses a linked folder on the way, before making anything inside it', async () => {
+    await expect(prepareOutput(join(out, 'linked', 'deep', 'b.svg'), out)).rejects.toThrow(/symbolic link/);
+
+    expect(await readdir(outside)).toEqual(['victim.txt']);
+  });
+
+  it('refuses a path outside the output folder', async () => {
+    await expect(prepareOutput(join(root, 'c.svg'), out)).rejects.toThrow(/outside/);
+  });
+
+  it('makes the missing folders for a plain path', async () => {
+    await prepareOutput(join(out, 'icons', 'new', 'd.svg'), out);
+
+    expect(await readdir(join(out, 'icons'))).toEqual(['new']);
   });
 });

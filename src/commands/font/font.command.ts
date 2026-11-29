@@ -6,7 +6,7 @@ import { describeInput } from '../../core/input.schema.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir, keepSmaller } from '../../core/file.service.js';
+import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { fontInfoOf, type FontJob } from '../../tools/font.tool.js';
 import { describeShrink } from '../../utils/file-size.js';
 import { fontFaceCss, type FontFace } from '../../utils/font-face.js';
@@ -56,7 +56,7 @@ export const fontCommand: CliCommand = {
     const failed = await runBatch(files, (input) => input, async (input) => {
       const stem = basename(input, extname(input));
       const output = outputPath(config.out, join(config.out, relative(base, dirname(input)), `${stem}.woff2`), config.webNames);
-      await ensureDir(dirname(output));
+      await prepareOutput(output, config.out);
 
       const info = await fontInfoOf(await readFile(input));
       const job: FontJob = { input, output, ...(text === undefined ? {} : { text }) };
@@ -84,6 +84,7 @@ export const fontCommand: CliCommand = {
     if (faces.length > 0) {
       const css = fontFaceCss(faces);
       const cssOutput = join(config.out, CSS_FILE);
+      await prepareOutput(cssOutput, config.out);
       await writeFile(cssOutput, `/* optikit font: @font-face rules for the fonts in this folder */\n${css}`);
       logger.success(cssOutput);
       logger.info(`\n${css}`);

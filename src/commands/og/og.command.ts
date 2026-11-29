@@ -1,11 +1,10 @@
-import { dirname } from 'node:path';
 import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir } from '../../core/file.service.js';
+import { collectInputs, prepareOutput } from '../../core/file.service.js';
 import { buildOgJobs, commonBaseDir } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { ogSchema } from './og.schema.js';
@@ -45,7 +44,7 @@ export const ogCommand: CliCommand = {
 
     const tool = createTool('sharp');
     const failed = await runBatch(jobs, (job) => job.input, async (job) => {
-      await ensureDir(dirname(job.output));
+      await prepareOutput(job.output, config.out);
       await tool.run(job);
       logger.success(job.output);
     });

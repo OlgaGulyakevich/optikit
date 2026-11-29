@@ -1,5 +1,5 @@
-import { copyFile, mkdir, stat, unlink } from 'node:fs/promises';
-import { isAbsolute, normalize, posix, relative, sep } from 'node:path';
+import { copyFile, lstat, mkdir, stat, unlink } from 'node:fs/promises';
+import { dirname, isAbsolute, join, normalize, posix, relative, sep } from 'node:path';
 import { glob } from 'tinyglobby';
 import { toPosixPath } from '../utils/naming.js';
 
@@ -25,16 +25,39 @@ export const deleteFileIfExists = async (path: string): Promise<void> => {
   }
 };
 
-/** Create `dir` and any missing parents. Idempotent — a no-op when it exists. */
-export const ensureDir = async (dir: string): Promise<void> => {
-  await mkdir(dir, { recursive: true });
-};
-
 /** `dir` relative to `base` when it sits strictly inside it, otherwise undefined. */
 const nestedPath = (base: string, dir: string): string | undefined => {
   const path = relative(base, dir);
   const outside = path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path);
   return outside ? undefined : toPosixPath(path);
+};
+
+/**
+ * Make the folder for `output`, refusing to write through a symbolic link.
+ *
+ * A tree from someone else (a cloned repository, a client's archive) can arrive
+ * with links already in the output folder, `optimized/a.svg -> ~/.zshrc`, and
+ * every writer (fs, sharp, ffmpeg) follows them. Each step from `outRoot` down
+ * to the file itself is checked before any folder is made, so nothing is
+ * created behind a link either. `outRoot` itself is used as it resolves: the
+ * person named it, or it is the default folder.
+ *
+ * @throws Error naming the link, or when `output` is not inside `outRoot`
+ */
+export const prepareOutput = async (output: string, outRoot: string): Promise<void> => {
+  const steps = nestedPath(outRoot, output);
+  if (steps === undefined) throw new Error(`${output}: outside the output folder "${outRoot}", not written.`);
+
+  let path = outRoot;
+  for (const step of steps.split('/')) {
+    path = join(path, step);
+    const stats = await lstat(path).catch(() => undefined);
+    if (stats === undefined) break; // nothing deeper exists either
+    if (stats.isSymbolicLink()) {
+      throw new Error(`${path} is a symbolic link: optikit does not write through one. Remove it, or pick another --out.`);
+    }
+  }
+  await mkdir(dirname(output), { recursive: true });
 };
 
 /**

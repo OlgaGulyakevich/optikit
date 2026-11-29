@@ -4,7 +4,7 @@ import type { Command as Program } from 'commander';
 import type { SvgoJob } from '../../tools/svgo.tool.js';
 import { createTool } from '../../core/tool.factory.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, ensureDir } from '../../core/file.service.js';
+import { collectInputs, prepareOutput } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import {
   correctionFor,
@@ -114,7 +114,7 @@ export const runAudit = async (raw: unknown): Promise<void> => {
         config.webNames,
       );
       const job: SvgoJob = { input: file, output, opticalFix: { plan, amount: config.amount } };
-      await ensureDir(dirname(output));
+      await prepareOutput(output, config.out);
       const result = await svgo.run(job);
       result.notes?.forEach((note) => logger.warn(note));
 

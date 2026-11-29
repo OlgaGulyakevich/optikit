@@ -8,7 +8,7 @@ import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { describeShrink } from '../../utils/file-size.js';
 import { createTool } from '../../core/tool.factory.js';
 import { logger } from '../../core/logger.js';
-import { ensureDir } from '../../core/file.service.js';
+import { prepareOutput } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { parseSize } from '../../utils/parse-size.js';
 import { calcVideoBitrate } from '../../utils/calc-bitrate.js';
@@ -61,7 +61,7 @@ export const runCompress = async (raw: unknown): Promise<void> => {
       ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
     };
 
-    await ensureDir(dirname(output));
+    await prepareOutput(output, config.out);
     await tool.run(job);
     const [before, after] = await Promise.all([stat(input), stat(output)]);
     logger.success(`${output} (${describeShrink(before.size, after.size)})`);

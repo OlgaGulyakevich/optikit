@@ -20,6 +20,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Security
 
 - `svg`: a script that a text check cannot see (`<s:script>`, `srcdoc` inside `<foreignObject>`, `&#106;avascript:`) was removed by svgo and then copied back with the original, when the original was the smaller file. The decision now asks svgo's own parse, and the file is reported as stripped.
+- Every command that writes followed a symbolic link already sitting in the output folder, so a cloned repository or a client's archive could overwrite a file outside `--out` (`optimized/a.svg -> ~/.zshrc`). A link at the output path, or at a folder on the way to it, is now refused before anything is written. `--out` itself is used as it resolves. The pass log of `video compress --max` moved out of the output folder into a temporary folder of its own.
 
 ## [0.11.1] - 2026-11-29
 
