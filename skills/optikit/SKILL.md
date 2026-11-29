@@ -1,6 +1,6 @@
 ---
 name: optikit
-description: 'Prepare images, favicons, OG images, SVG and loading placeholders for a website. Use when images, logos or SVG from a client, a designer or a phone have to go on a site; when a site needs a favicon or a share image; and when file names arrive in another script or with spaces. Runs the optikit CLI. Video has its own skill, optikit-video; icons that look off-centre, optikit-icons.'
+description: 'Prepare images, favicons, OG images, SVG, fonts and loading placeholders for a website. Use when images, logos, SVG or font files from a client, a designer or a phone have to go on a site; when a site needs a favicon or a share image; and when file names arrive in another script or with spaces. Runs the optikit CLI. Video has its own skill, optikit-video; icons that look off-centre, optikit-icons.'
 ---
 
 # optikit
@@ -11,7 +11,7 @@ description: 'Prepare images, favicons, OG images, SVG and loading placeholders 
 
 Images that go through `next/image` or Astro's `<Image>` are already turned into WebP, AVIF and `srcset` by the framework. Keep them there: running `img` on them only adds a second copy.
 
-This skill is for what the framework leaves to you: images in `public/` and CSS backgrounds, favicons, OG images, SVG, placeholders, file names from people.
+This skill is for what the framework leaves to you: images in `public/` and CSS backgrounds, favicons, OG images, SVG, font files, placeholders, file names from people.
 
 ## 1. Before the first command
 
@@ -28,6 +28,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | A logo for the favicon | `optikit favicon logo.svg --out public` | Every size, `.ico`, manifest and the `<link>` snippet. The iOS icon is made opaque, because iOS shows transparency as white. For a logo with no solid plate, pass `--background <hex>` in the brand colour. On a page with audio or video, add `--artwork` for the iOS "Now Playing" card. |
 | SVG from a designer | `optikit svg <dir>` | Smaller files, and scripts and event handlers removed: an inline SVG runs with the page's origin. Pass `--keep-scripts` only for an SVG meant to be interactive. Then run `optikit svg check <dir>`: it fails an `aria` reference that points nowhere and a name without `role="img"`, and lists the SVGs with no name of their own, to be named (`aria-label`) or hidden (`aria-hidden="true"`) where the page uses them. |
 | Images that load lazily | `optikit placeholder <dir>` | Writes `placeholders.json`: an eighth-size image the person still recognises, and the ratio that holds the space. Read the total it prints: everything inline lands in the page's HTML. |
+| A font file from a client or a designer (TTF, OTF) | `optikit font <dir> --subset latin --out public/fonts` | woff2 is the only format a site needs, and about a third of the TTF. `--subset` keeps only the scripts the site is written in: add `cyrillic`, `latin-ext` (Czech, Polish) or `greek` when the text needs them; with no subset every glyph is kept. It writes `fonts.css` with the `@font-face` rules. A ⚠ about embedding means the font says it may not be put on a site: tell the person to check the licence. A font from Google Fonts or Fontsource is already woff2: leave it. |
 | Exports with empty margins | `optikit trim <dir>` | Crops transparent padding, so the image sits where the CSS puts it. |
 | Names in another script, with spaces, `#` or brackets | add `--web-names` to the first command | `ü` can be stored two ways and `#` cuts a URL; both give a 404 that looks right in the code. The command stops before writing if two names would collide. |
 

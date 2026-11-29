@@ -130,6 +130,7 @@ Put the check into the build:
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
 | `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
+| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
 | `skill` | the instructions for your coding agent |
@@ -161,7 +162,6 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 Ideas for later. None is promised.
 
-- **`font`.** Cuts a font down to the characters you use and writes woff2.
 - **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows, `<img>` without `width` and `height` among them.
 - **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
 

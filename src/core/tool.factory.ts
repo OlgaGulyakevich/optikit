@@ -3,6 +3,7 @@ import { SharpTool } from '../tools/sharp.tool.js';
 import { FfmpegTool } from '../tools/ffmpeg.tool.js';
 import { SvgoTool } from '../tools/svgo.tool.js';
 import { IcoTool } from '../tools/ico.tool.js';
+import { FontTool } from '../tools/font.tool.js';
 
 /** Lazily creates a concrete tool for one engine. */
 type ToolFactory = () => Tool<unknown>;
@@ -18,6 +19,7 @@ const registry: Partial<Record<Engine, ToolFactory>> = {
   ffmpeg: () => new FfmpegTool(),
   svgo: () => new SvgoTool(),
   ico: () => new IcoTool(),
+  harfbuzz: () => new FontTool(),
 };
 
 /**

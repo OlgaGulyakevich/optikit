@@ -176,6 +176,21 @@ video.addEventListener('play', () => {
 });
 ```
 
+## `font`: a font file → woff2, cut to the characters you use
+
+```bash
+optikit font ./fonts/brand --out public/fonts                          # every glyph, as woff2
+optikit font ./fonts/brand --subset latin,cyrillic --out public/fonts  # only those characters
+```
+
+- For the font file a client or a designer sends (TTF, OTF, WOFF). A font from Google Fonts or Fontsource already comes as woff2 cut by script: leave it.
+- Measured on Inter (variable, 875 KB TTF): 339 KB as woff2 with every glyph, 123 KB with `--subset latin,cyrillic`. Manrope: 167 KB → 52 KB → 33 KB.
+- Subsets: `latin`, `latin-ext`, `cyrillic`, `cyrillic-ext`, `greek`, after the ones Google Fonts serves. Several go into one file. A variable font keeps its axes; its OpenType features (`calt`, `case`, stylistic sets) are kept.
+- Writes `fonts.css` next to the fonts: one `@font-face` per file, with the family, weight (a range for a variable font) and style read from the font itself, `font-display: swap`, and the `unicode-range` of the subset.
+- The font's copyright and licence text (`name` 0, 13, 14) are kept: the subsetter drops them by default.
+- ⚠ when the font marks itself as not embeddable (OS/2 `fsType`). optikit cannot read a licence; it says what the file says, and the font is still written.
+- Engine: HarfBuzz (`subset-font`, WebAssembly), no native build.
+
 ## `trim`: crop transparent padding
 
 ```bash
