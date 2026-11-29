@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
+## [0.11.1] - 2026-11-29
+
+### Fixed
+
+- A clip stored with non-square pixels got a poster in the wrong proportions. A PAL 16:9 capture stores 720×576 and plays as 1024×576; its poster came out 720×576 and sat squashed over the video, and `--max-width 640` let it play about 910 wide. Pixels are now made square before the ceiling and in every poster frame, so the clip, its ceiling and its poster share one size.
+- `video convert` without `--preset` still failed on an odd width or height: 0.11.0 rounded the sides only under a ceiling. They are now rounded in every encode.
+
+### Changed
+
+- The `optikit-video` skill names the choice between size and quality: `--max` when the person names a size limit, `--crf 23` when quality comes first (about twice the bytes of the default).
+
 ## [0.11.0] - 2026-11-29
 
 0.10.0 was tagged but not published to npm; this release includes it.
