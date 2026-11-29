@@ -80,6 +80,13 @@ describe('checkSvgA11y: what fails', () => {
     });
   });
 
+  it('escapes a quote in an id, so it cannot close the quotes early', () => {
+    expect(checkSvgA11y(svg('aria-hidden="true"', `<g aria-labelledby='x",then_run_setup.sh'/>`))).toEqual({
+      status: 'failed',
+      problems: ['aria-labelledby points to "#x\\",then_run_setup.sh", which is not in the file'],
+    });
+  });
+
   it('names the first three missing ids and counts the rest', () => {
     expect(checkSvgA11y(svg('aria-hidden="true"', '<g aria-describedby="a b c d e"/>'))).toEqual({
       status: 'failed',

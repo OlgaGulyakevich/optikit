@@ -81,7 +81,8 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
       ...new Set(all.flatMap((node) => (node.attributes[attr] ?? '').split(/\s+/).filter((id) => id && !ids.has(id)))),
     ];
     if (missing.length === 0) continue;
-    const shown = missing.slice(0, MAX_IDS).map((id) => `"#${id.length > MAX_ID ? `${id.slice(0, MAX_ID - 1)}…` : id}"`);
+    // JSON quoting escapes a quote, a backslash and control characters, so an id cannot close it early.
+    const shown = missing.slice(0, MAX_IDS).map((id) => JSON.stringify(`#${id.length > MAX_ID ? `${id.slice(0, MAX_ID - 1)}…` : id}`));
     const rest = missing.length - shown.length;
     const list = `${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`;
     problems.push(`${attr} points to ${list}, which ${missing.length === 1 ? 'is' : 'are'} not in the file`);
