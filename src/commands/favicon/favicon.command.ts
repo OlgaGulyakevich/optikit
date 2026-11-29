@@ -156,9 +156,9 @@ export const faviconCommand: CliCommand = {
     await writeFile(snippetOutput, `<!-- optikit favicon: add to <head> -->\n${snippet}\n`);
     logger.success(snippetOutput);
 
-    logger.info(`\nDone: favicon set written to "${config.out}".\n\nAdd to your <head>:\n\n${snippet}\n`);
+    logger.text(`\nDone: favicon set written to "${config.out}".\n\nAdd to your <head>:\n\n${snippet}\n`);
     if (config.artwork) {
-      logger.info(`Set the artwork when playback starts, so iOS does not pick a rounded icon:\n\n${ARTWORK_SNIPPET}\n`);
+      logger.text(`Set the artwork when playback starts, so iOS does not pick a rounded icon:\n\n${ARTWORK_SNIPPET}\n`);
     }
     if (!isSvgSource) {
       logger.info('Tip: pass an SVG source to also get a scalable favicon.svg.\n');

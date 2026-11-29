@@ -87,7 +87,7 @@ export const fontCommand: CliCommand = {
       await prepareOutput(cssOutput, config.out);
       await writeFile(cssOutput, `/* optikit font: @font-face rules for the fonts in this folder */\n${css}`);
       logger.success(cssOutput);
-      logger.info(`\n${css}`);
+      logger.text(`\n${css}`);
     }
     assertNoFailures(failed, files.length);
 
