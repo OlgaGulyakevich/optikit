@@ -41,17 +41,21 @@ function detailOf(cause: unknown): string {
   return message.replace(/^<input>:/, '');
 }
 
-/** What svgo's `removeScripts` plugin strips: script elements, event handlers, `javascript:` URLs. */
+/** Script elements, event handlers and `javascript:` URLs, in any letter case. */
 const EXECUTABLE = /<script[\s>]|\son[a-z]+\s*=|javascript:/i;
 
 /**
- * Whether an SVG carries anything executable.
+ * Whether the SVG carries anything executable. The answer decides whether
+ * keep-smaller may copy the original back, so a miss returns the script.
  *
- * Used only to tell the user what was removed — the actual removal is svgo's
- * job. Deliberately a cheap text check: this is a heads-up, not a sanitizer.
+ * Two checks, because each misses what the other sees. svgo's `removeScripts`
+ * reads the parsed tree and catches `<s:script>`, `srcdoc` in `<foreignObject>`
+ * and `&#106;avascript:`, which no text pattern sees. It is case-sensitive, as
+ * XML is, so `<SCRIPT>` and `ONLOAD` pass it, yet an HTML page that inlines the
+ * SVG runs them: the pattern catches those.
  */
 export function hasExecutableContent(svg: string): boolean {
-  return EXECUTABLE.test(svg);
+  return EXECUTABLE.test(svg) || optimize(svg, { plugins: ['removeScripts'] }).data !== optimize(svg, { plugins: [] }).data;
 }
 
 /** ARIA attributes whose value is a list of ids, such as `aria-labelledby="title desc"`. */
