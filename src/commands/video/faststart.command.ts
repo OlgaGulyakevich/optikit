@@ -38,7 +38,7 @@ export const runFaststart = async (raw: unknown): Promise<void> => {
     );
     const job: FfmpegJob = { input, output, copy: true };
 
-    await prepareOutput(output, config.out);
+    await prepareOutput(output, config.out, input);
     await tool.run(job);
 
     const { status, fileSize } = await checkFaststart(output);

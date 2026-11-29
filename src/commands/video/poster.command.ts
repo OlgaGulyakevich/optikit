@@ -69,7 +69,7 @@ const makePosters = async (input: string, base: string, config: PosterConfig): P
   /** The path for `suffix`, with its folder made and no link in the way. */
   const prepared = async (suffix: string) => {
     const path = target(suffix);
-    await prepareOutput(path, config.out);
+    await prepareOutput(path, config.out, input);
     return path;
   };
   const encode = { ceiling: ceilingOf(config), quality: config.quality };

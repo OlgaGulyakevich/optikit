@@ -197,6 +197,20 @@ describe('prepareOutput', () => {
     }
   });
 
+  // `trim icons --out icons` (code review of 0.12.0): sharp reads the source into memory now, so
+  // its own "same file" check is gone, and the output landed on the source.
+  it('refuses an output that is the source file itself', async () => {
+    await mkdir(join(out, 'same'), { recursive: true });
+    const source = join(out, 'same', 'own.png');
+    await writeFile(source, 'source');
+
+    await expect(prepareOutput(source, out, source)).rejects.toThrow(/source/);
+  });
+
+  it('lets a run write next to its source', async () => {
+    await expect(prepareOutput(join(out, 'same', 'own.webp'), out, join(out, 'same', 'own.png'))).resolves.toBeUndefined();
+  });
+
   it('makes the missing folders for a plain path', async () => {
     await prepareOutput(join(out, 'icons', 'new', 'd.svg'), out);
 

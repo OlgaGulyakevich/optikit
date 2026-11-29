@@ -44,9 +44,13 @@ const nestedPath = (base: string, dir: string): string | undefined => {
  * An absolute one is used as it resolves: the person typed it, and `/tmp` on
  * macOS is itself a link.
  *
- * @throws Error naming the link, or when `output` is not inside `outRoot`
+ * With `source`, an output that is that very file (`trim icons --out icons`) is refused too:
+ * sources are never changed. Compared by device and inode, so `A.png` against `a.png` on a
+ * case-insensitive disk counts as the same file.
+ *
+ * @throws Error naming the link or the source, or when `output` is not inside `outRoot`
  */
-export const prepareOutput = async (output: string, outRoot: string): Promise<void> => {
+export const prepareOutput = async (output: string, outRoot: string, source?: string): Promise<void> => {
   const steps = nestedPath(outRoot, output);
   if (steps === undefined) throw new Error(`${output}: outside the output folder "${outRoot}", not written.`);
 
@@ -62,6 +66,12 @@ export const prepareOutput = async (output: string, outRoot: string): Promise<vo
     }
   }
   await mkdir(dirname(output), { recursive: true });
+
+  if (source === undefined) return;
+  const [out, src] = await Promise.all([stat(output).catch(() => undefined), stat(source)]);
+  if (out !== undefined && out.dev === src.dev && out.ino === src.ino) {
+    throw new Error(`${output} is the source file itself: optikit does not change sources. Pick another --out.`);
+  }
 };
 
 /**

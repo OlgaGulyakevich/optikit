@@ -53,7 +53,7 @@ export const svgCommand: CliCommand = {
         config.webNames,
       );
       const job: SvgoJob = { input, output, keepScripts: config.keepScripts };
-      await prepareOutput(output, config.out);
+      await prepareOutput(output, config.out, input);
 
       let result: ToolResult;
       try {

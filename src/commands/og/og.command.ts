@@ -44,7 +44,7 @@ export const ogCommand: CliCommand = {
 
     const tool = createTool('sharp');
     const failed = await runBatch(jobs, (job) => job.input, async (job) => {
-      await prepareOutput(job.output, config.out);
+      await prepareOutput(job.output, config.out, job.input);
       await tool.run(job);
       logger.success(job.output);
     });

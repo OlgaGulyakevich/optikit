@@ -54,7 +54,7 @@ export const imgCommand: CliCommand = {
     const sources = [...new Set(jobs.map((job) => job.input))];
     const failed = await runBatch(sources, (source) => source, async (source) => {
       for (const job of jobs.filter(({ input }) => input === source)) {
-        await prepareOutput(job.output, config.out);
+        await prepareOutput(job.output, config.out, job.input);
         await tool.run(job);
 
         // keep-smaller only for same-format, same-size re-encodes (e.g. @2x png→png).

@@ -46,7 +46,7 @@ export const transcodeVideos = async (
       ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
     };
 
-    await prepareOutput(output, outDir);
+    await prepareOutput(output, outDir, input);
     await tool.run(job);
     const [before, after] = await Promise.all([stat(input), stat(output)]);
     logger.success(`${output} (${describeShrink(before.size, after.size)})`);

@@ -61,7 +61,7 @@ export const trimCommand: CliCommand = {
         ...(ext.toLowerCase() === '.webp' ? { quality: 90 } : {}),
       };
 
-      await prepareOutput(output, config.out);
+      await prepareOutput(output, config.out, input);
       await tool.run(job);
       logger.success(output);
     });

@@ -114,7 +114,7 @@ export const runAudit = async (raw: unknown): Promise<void> => {
         config.webNames,
       );
       const job: SvgoJob = { input: file, output, opticalFix: { plan, amount: config.amount } };
-      await prepareOutput(output, config.out);
+      await prepareOutput(output, config.out, file);
       const result = await svgo.run(job);
       result.notes?.forEach((note) => logger.warn(note));
 

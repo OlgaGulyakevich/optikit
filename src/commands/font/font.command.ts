@@ -56,7 +56,7 @@ export const fontCommand: CliCommand = {
     const failed = await runBatch(files, (input) => input, async (input) => {
       const stem = basename(input, extname(input));
       const output = outputPath(config.out, join(config.out, relative(base, dirname(input)), `${stem}.woff2`), config.webNames);
-      await prepareOutput(output, config.out);
+      await prepareOutput(output, config.out, input);
 
       const info = await fontInfoOf(await readFile(input));
       const job: FontJob = { input, output, ...(text === undefined ? {} : { text }) };

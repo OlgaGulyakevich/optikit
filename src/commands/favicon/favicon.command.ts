@@ -111,7 +111,7 @@ export const faviconCommand: CliCommand = {
     // 1. Render the source into each PNG size (sharp).
     for (const { size, name } of config.artwork ? [...PNG_ICONS, ARTWORK] : PNG_ICONS) {
       const output = join(config.out, name);
-      await prepareOutput(output, config.out);
+      await prepareOutput(output, config.out, config.input);
       const isOpaque = OPAQUE.includes(name);
       const job: SharpJob = {
         input: config.input,
@@ -127,7 +127,7 @@ export const faviconCommand: CliCommand = {
 
     // 2. Pack the small PNGs into favicon.ico (png-to-ico).
     const icoOutput = join(config.out, 'favicon.ico');
-    await prepareOutput(icoOutput, config.out);
+    await prepareOutput(icoOutput, config.out, config.input);
     const icoJob: IcoJob = { inputs: ICO_INPUTS.map((name) => join(config.out, name)), output: icoOutput };
     await icoTool.run(icoJob);
     logger.success(icoOutput);
@@ -135,7 +135,7 @@ export const faviconCommand: CliCommand = {
     // 3. SVG source → bonus scalable favicon.svg (optimized via svgo).
     if (isSvgSource) {
       const svgOutput = join(config.out, 'favicon.svg');
-      await prepareOutput(svgOutput, config.out);
+      await prepareOutput(svgOutput, config.out, config.input);
       // No opt-out here: a favicon with a script in it is never intentional.
       const svgJob: SvgoJob = { input: config.input, output: svgOutput };
       const { notes } = await createTool('svgo').run(svgJob);
@@ -145,14 +145,14 @@ export const faviconCommand: CliCommand = {
 
     // 4. Web manifest.
     const manifestOutput = join(config.out, 'site.webmanifest');
-    await prepareOutput(manifestOutput, config.out);
+    await prepareOutput(manifestOutput, config.out, config.input);
     await writeFile(manifestOutput, JSON.stringify(MANIFEST, null, 2));
     logger.success(manifestOutput);
 
     // 5. <head> snippet — printed and saved to a file (so it isn't lost).
     const snippet = headSnippet(isSvgSource);
     const snippetOutput = join(config.out, 'favicon-snippet.html');
-    await prepareOutput(snippetOutput, config.out);
+    await prepareOutput(snippetOutput, config.out, config.input);
     await writeFile(snippetOutput, `<!-- optikit favicon: add to <head> -->\n${snippet}\n`);
     logger.success(snippetOutput);
 
