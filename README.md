@@ -14,7 +14,7 @@
 </picture>
 </p>
 
-**Covers what frameworks leave to you: video, posters, favicons, SVG, icons. Catches defects before production.** A command-line tool for frontend developers. It runs in your terminal, in CI or through a coding agent, and adds no code to your bundle.
+**Covers what frameworks leave to you: video, posters, favicons, SVG, fonts, icons. Catches defects before production.** A command-line tool for frontend developers. It runs in your terminal, in CI or through a coding agent, and adds no code to your bundle.
 
 Built to automate what I kept doing by hand on my own projects.
 
