@@ -5,7 +5,6 @@
 // before moving on. When optikit is not installed, or the file is of another kind, it does nothing.
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 
@@ -64,11 +63,12 @@ const findOptikit = () => {
 const bin = findOptikit();
 if (bin === undefined) process.exit(0);
 
-// The run starts outside the project: a version manager's shim (Volta) picks the project's own copy
-// when the project lists optikit as a dependency, and it finds the project from the working folder.
+// The run starts in `/`: a version manager's shim (Volta) picks the project's own copy when a
+// package.json above the working folder lists optikit, and only root can write one in `/`. Not the
+// temp folder: on Linux `/tmp` is shared, so another user could plant a package.json there.
 // `dims` is left out: a box sized by CSS does not jump, and an edit-time hook cannot see the CSS.
 const target = resolve(project, file);
-const run = spawnSync(bin, ['check', target, '--skip', 'dims', '--json'], { cwd: tmpdir(), encoding: 'utf8', timeout: 20_000 });
+const run = spawnSync(bin, ['check', target, '--skip', 'dims', '--json'], { cwd: '/', encoding: 'utf8', timeout: 20_000 });
 if (run.error || run.stdout.trim() === '') process.exit(0);
 
 let report;
