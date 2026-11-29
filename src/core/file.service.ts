@@ -39,8 +39,10 @@ const nestedPath = (base: string, dir: string): string | undefined => {
  * with links already in the output folder, `optimized/a.svg -> ~/.zshrc`, and
  * every writer (fs, sharp, ffmpeg) follows them. Each step from `outRoot` down
  * to the file itself is checked before any folder is made, so nothing is
- * created behind a link either. `outRoot` itself is used as it resolves: the
- * person named it, or it is the default folder.
+ * created behind a link either. A relative `outRoot` is checked the same way
+ * from the working folder: the default `optimized` can arrive as a link too.
+ * An absolute one is used as it resolves: the person typed it, and `/tmp` on
+ * macOS is itself a link.
  *
  * @throws Error naming the link, or when `output` is not inside `outRoot`
  */
@@ -48,9 +50,11 @@ export const prepareOutput = async (output: string, outRoot: string): Promise<vo
   const steps = nestedPath(outRoot, output);
   if (steps === undefined) throw new Error(`${output}: outside the output folder "${outRoot}", not written.`);
 
-  let path = outRoot;
-  for (const step of steps.split('/')) {
-    path = join(path, step);
+  const absolute = isAbsolute(outRoot);
+  const rootSteps = absolute ? [] : toPosixPath(normalize(outRoot)).split('/');
+  let path = absolute ? outRoot : '';
+  for (const step of [...rootSteps, ...steps.split('/')]) {
+    path = path === '' ? step : join(path, step);
     const stats = await lstat(path).catch(() => undefined);
     if (stats === undefined) break; // nothing deeper exists either
     if (stats.isSymbolicLink()) {

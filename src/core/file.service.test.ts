@@ -157,6 +157,18 @@ describe('prepareOutput', () => {
     await expect(prepareOutput(join(root, 'c.svg'), out)).rejects.toThrow(/outside/);
   });
 
+  // `optimized -> ~` shipped in a repository: the default --out is relative, so it is the supplier's.
+  it('refuses a relative output folder that is itself a link', async () => {
+    await symlink(outside, join(root, 'linked-out'));
+    const cwd = process.cwd();
+    process.chdir(root);
+    try {
+      await expect(prepareOutput(join('linked-out', 'e.svg'), 'linked-out')).rejects.toThrow(/symbolic link/);
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
   it('makes the missing folders for a plain path', async () => {
     await prepareOutput(join(out, 'icons', 'new', 'd.svg'), out);
 
