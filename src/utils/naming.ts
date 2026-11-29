@@ -164,11 +164,13 @@ export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): S
  *
  * Mixed relative and absolute files are compared resolved: compared as given, they
  * share nothing, '.' comes back, and an absolute file's output path climbs out of
- * the out dir through '..'.
+ * the out dir through '..'. So are relative files that go up through '..'
+ * (`../shared/logo.png` beside `hero.png`), for the same reason.
  */
 export const commonBaseDir = (files: readonly string[]): string => {
   const mixed = files.some((file) => isAbsolute(file)) && !files.every((file) => isAbsolute(file));
-  const paths = mixed ? files.map((file) => toPosixPath(resolve(file))) : files;
+  const climbs = files.some((file) => toPosixPath(file).split('/').includes('..'));
+  const paths = mixed || climbs ? files.map((file) => toPosixPath(resolve(file))) : files;
   const dirs = paths.map((file) => dirname(file).split('/'));
   const [first, ...rest] = dirs;
   if (!first) return '.';
