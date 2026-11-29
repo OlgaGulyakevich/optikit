@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, relative } from 'node:path';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
@@ -14,8 +14,26 @@ import { CHECK_KINDS, siteCheckSchema, type CheckKind } from './check.schema.js'
 /** One defect: which file, which kind, what is wrong. The shape `--json` prints. */
 export type Defect = { file: string; kind: CheckKind; message: string };
 
-/** Dependencies and tool folders are not what the site serves. */
-const IGNORED_SEGMENT = /^(node_modules|\..+)$/;
+/** Dependencies and hidden tool folders are not what the site serves. `.` and `..` are not hidden. */
+const ignored = (segment: string): boolean =>
+  segment === 'node_modules' || (segment.startsWith('.') && segment !== '.' && segment !== '..');
+
+/** A file to check, with the folder its path is judged from. */
+type Served = { file: string; root: string };
+
+/**
+ * The files of one input. Hidden folders and node_modules are skipped only below the input: the
+ * input itself may sit in one (a worktree under `.claude/`) or be reached through `..`. A file
+ * named directly is always taken; a pattern is judged from its files' common folder.
+ */
+const collectServed = async (input: string): Promise<Served[]> => {
+  const files = await collectInputs(input);
+  if (files.length === 0) return [];
+  const onDisk = await stat(input).catch(() => undefined);
+  if (onDisk?.isFile()) return files.map((file) => ({ file, root: dirname(file) }));
+  const root = onDisk?.isDirectory() ? input : commonBaseDir(files);
+  return files.filter((file) => !relative(root, file).split(/[\\/]/).some(ignored)).map((file) => ({ file, root }));
+};
 
 /** The defects of one file, for the kinds that are on. */
 const checkFile = async (file: string, on: (kind: CheckKind) => boolean): Promise<Defect[]> => {
@@ -47,13 +65,13 @@ const checkFile = async (file: string, on: (kind: CheckKind) => boolean): Promis
   return found;
 };
 
-/** A folder's name is a defect once, not once per file inside it. */
-const folderDefects = (files: readonly string[], base: string): Defect[] => {
+/** A folder's name below the input is a defect once, not once per file inside it. */
+const folderDefects = (served: readonly Served[]): Defect[] => {
   const seen = new Set<string>();
   const found: Defect[] = [];
-  for (const file of files) {
+  for (const { file, root } of served) {
     let dir = dirname(file);
-    while (dir !== base && dir !== '.' && dir !== dirname(dir) && relative(base, dir) !== '') {
+    while (dir !== '.' && dir !== dirname(dir) && relative(root, dir) !== '') {
       const reason = seen.has(dir) ? undefined : unsafeNameReason(basename(dir));
       seen.add(dir);
       if (reason) found.push({ file: `${dir}/`, kind: 'name', message: reason });
@@ -89,18 +107,16 @@ export const siteCheckCommand: CliCommand = {
     const config = siteCheckSchema.parse(raw); // runtime boundary: unknown → SiteCheckConfig
     const on = (kind: CheckKind) => !config.skip.includes(kind);
 
-    const files = (await collectInputs(config.input)).filter(
-      (file) => !file.split('/').some((segment) => IGNORED_SEGMENT.test(segment)),
-    );
+    const served = (await Promise.all([config.input].flat().map(collectServed))).flat();
+    const files = [...new Set(served.map(({ file }) => file))].sort();
     // Not a warning: a typo in a build script must not switch this guard off.
     if (files.length === 0) {
       if (config.json) logger.info(JSON.stringify({ checked: 0, defects: [] }, null, 2));
       throw new Error(`No files found for "${describeInput(config.input)}", so nothing was checked.`);
     }
 
-    const base = commonBaseDir(files);
     const defects = [
-      ...(on('name') ? folderDefects(files, base) : []),
+      ...(on('name') ? folderDefects(served) : []),
       ...(await Promise.all(files.map((file) => checkFile(file, on)))).flat(),
     ];
 

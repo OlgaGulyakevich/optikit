@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { logger } from '../../core/logger.js';
 import { siteCheckCommand, type Defect } from './check.command.js';
@@ -69,6 +69,39 @@ describe('check', () => {
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
     await expect(siteCheckCommand.run({ input: [site], skip: 'svg,name,dims' })).rejects.toThrow('1 defect(s)');
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/hero\.mp4: index \(moov\) at .* Fix: optikit video faststart$/));
+  });
+
+  // Code review of 0.12.0, finding 3: `..` matched the hidden-folder rule, and so did a folder
+  // above the input, such as a worktree under `.claude/worktrees/`.
+  it('checks a folder reached through ..', async () => {
+    const { report } = await runJson({ input: [relative(process.cwd(), site)] });
+
+    expect(report.checked).toBe(5);
+  });
+
+  it('checks a folder that sits inside a hidden one', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'optikit-check-hidden-'));
+    await mkdir(join(root, '.claude', 'site'), { recursive: true });
+    await writeFile(join(root, '.claude', 'site', 'ok.webp'), '');
+    await writeFile(join(root, '.claude', 'site', '.env'), '');
+
+    const { report } = await runJson({ input: [join(root, '.claude', 'site')] });
+    await rm(root, { recursive: true, force: true });
+
+    expect(report.checked).toBe(1);
+  });
+
+  // Finding 6: the walk stopped at the files' common parent, so a folder holding all of them
+  // was never named.
+  it('names a bad folder that holds every file', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'optikit-check-folder-'));
+    await mkdir(join(root, 'my images'));
+    await writeFile(join(root, 'my images', 'ok.webp'), '');
+
+    const { report } = await runJson({ input: [root] });
+    await rm(root, { recursive: true, force: true });
+
+    expect(report.defects.map((d) => [d.file.replace(root, ''), d.kind])).toEqual([['/my images/', 'name']]);
   });
 
   it('fails when it finds nothing to check, so a typo in a build script does not switch it off', async () => {
