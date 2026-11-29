@@ -1,8 +1,62 @@
 import { spawn } from 'node:child_process';
+import { accessSync, constants, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import type { Tool, ToolResult } from '../core/tool.js';
+
+/**
+ * Where `name` lives on PATH, or nothing. Only absolute entries count. A relative one points into
+ * the folder being processed, and so does the working folder, which spawn on Windows searches
+ * before PATH: a cloned repository could ship its own ffmpeg.exe.
+ */
+export const findOnPath = (
+  name: string,
+  env: { path: string; platform: NodeJS.Platform; isFile: (path: string) => boolean },
+): string | undefined => {
+  const windows = env.platform === 'win32';
+  const paths = windows ? win32 : posix;
+  const file = windows ? `${name}.exe` : name;
+  for (const entry of env.path.split(windows ? ';' : ':')) {
+    const dir = entry.replace(/^"(.*)"$/, '$1');
+    if (!paths.isAbsolute(dir)) continue;
+    const candidate = paths.join(dir, file);
+    if (env.isFile(candidate)) return candidate;
+  }
+  return undefined;
+};
+
+const isExecutable = (path: string): boolean => {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
+
+const found = new Map<string, string>();
+
+/** The absolute path of ffmpeg or ffprobe, looked up once. */
+const binary = (name: 'ffmpeg' | 'ffprobe'): string => {
+  const known = found.get(name);
+  if (known !== undefined) return known;
+  const path = findOnPath(name, { path: process.env.PATH ?? '', platform: process.platform, isFile: isExecutable });
+  if (path === undefined) throw new Error(`${name} was not found on PATH. Install ffmpeg (https://ffmpeg.org) and try again.`);
+  found.set(name, path);
+  return path;
+};
+
+/** Start ffmpeg or ffprobe with stdin closed: a `pipe:` input would otherwise wait on it for ever. */
+const spawnMedia = (name: 'ffmpeg' | 'ffprobe', args: string[]) =>
+  spawn(binary(name), args, { stdio: ['ignore', 'pipe', 'pipe'] });
+
+/**
+ * The input of an ffmpeg or ffprobe call. ffmpeg reads a leading `scheme:` as a protocol, and a
+ * name from someone else's tree can start with one (`file:`, `http:`, `concat:`). An absolute path
+ * cannot, and the whitelist keeps the input to plain files whatever the name.
+ */
+export const inputArgs = (path: string): string[] => ['-protocol_whitelist', 'file', '-i', resolve(path)];
 
 /**
  * A resolution ceiling. `width` caps the width (an explicit `--max-width`); `long` caps the
@@ -79,8 +133,7 @@ const audioArgs = (job: FfmpegBase): string[] => (job.mute ? ['-an'] : ['-c:a', 
 /** CLI args for a single-pass (CRF) H.264 mp4 transcode. */
 const buildArgs = (job: CrfJob): string[] => [
   '-y',
-  '-i',
-  job.input,
+  ...inputArgs(job.input),
   '-c:v',
   'libx264',
   '-crf',
@@ -92,29 +145,28 @@ const buildArgs = (job: CrfJob): string[] => [
   ...scaleArgs(job),
   ...audioArgs(job),
   ...FASTSTART,
-  job.output,
+  resolve(job.output),
 ];
 
 /** CLI args for a stream-copy remux: same codecs, index moved to the front. */
 const buildRemuxArgs = (job: RemuxJob): string[] => [
   '-y',
-  '-i',
-  job.input,
+  ...inputArgs(job.input),
   '-c',
   'copy',
   ...FASTSTART,
-  job.output,
+  resolve(job.output),
 ];
 
 /** Spawn ffmpeg with `args`; resolve on exit code 0, reject otherwise. */
 const runFfmpeg = (args: string[]): Promise<void> =>
   new Promise((resolve, reject) => {
-    const proc = spawn('ffmpeg', args);
+    const proc = spawnMedia('ffmpeg', args);
     let stderr = '';
     proc.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString();
     });
-    proc.on('error', reject); // e.g. ffmpeg not installed
+    proc.on('error', reject);
     proc.on('close', (code) => {
       if (code === 0) {
         resolve();
@@ -135,8 +187,7 @@ const runTwoPass = async (job: BitrateJob): Promise<void> => {
   const logDir = await mkdtemp(join(tmpdir(), 'optikit-passlog-'));
   const passlog = join(logDir, 'pass');
   const shared = [
-    '-i',
-    job.input,
+    ...inputArgs(job.input),
     '-c:v',
     'libx264',
     '-b:v',
@@ -152,7 +203,7 @@ const runTwoPass = async (job: BitrateJob): Promise<void> => {
   try {
     await runFfmpeg(['-y', ...shared, '-pass', '1', '-an', '-f', 'null', '-']);
     // Pass 1 writes nothing (`-f null`), so faststart only belongs to pass 2.
-    await runFfmpeg(['-y', ...shared, '-pass', '2', ...audioArgs(job), ...FASTSTART, job.output]);
+    await runFfmpeg(['-y', ...shared, '-pass', '2', ...audioArgs(job), ...FASTSTART, resolve(job.output)]);
   } finally {
     await rm(logDir, { recursive: true, force: true });
   }
@@ -161,14 +212,14 @@ const runTwoPass = async (job: BitrateJob): Promise<void> => {
 /** Probe a media file's duration in seconds (via ffprobe). Feeds bitrate math. */
 export const probeDuration = (input: string): Promise<number> =>
   new Promise((resolve, reject) => {
-    const proc = spawn('ffprobe', [
+    const proc = spawnMedia('ffprobe', [
       '-v',
       'error',
       '-show_entries',
       'format=duration',
       '-of',
       'default=noprint_wrappers=1:nokey=1',
-      input,
+      ...inputArgs(input),
     ]);
     let out = '';
     proc.stdout.on('data', (chunk: Buffer) => {
@@ -218,15 +269,14 @@ export const sampleGrayFrames = (
   { start, span, count, size }: { start: number; span: number; count: number; size: number },
 ): Promise<Uint8Array[]> =>
   new Promise((resolve, reject) => {
-    const proc = spawn('ffmpeg', [
+    const proc = spawnMedia('ffmpeg', [
       '-v',
       'error',
       '-ss',
       start.toFixed(3),
       '-t',
       span.toFixed(3),
-      '-i',
-      input,
+      ...inputArgs(input),
       '-vf',
       `fps=${count}/${span.toFixed(3)},scale=${size}:${size},format=gray`,
       '-f',
@@ -263,13 +313,12 @@ export const sampleGrayFrames = (
  */
 export const extractFrame = (input: string, seconds: number): Promise<Buffer> =>
   new Promise((resolve, reject) => {
-    const proc = spawn('ffmpeg', [
+    const proc = spawnMedia('ffmpeg', [
       '-v',
       'error',
       '-ss',
       seconds.toFixed(3),
-      '-i',
-      input,
+      ...inputArgs(input),
       '-frames:v',
       '1',
       '-vf',
