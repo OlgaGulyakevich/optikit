@@ -9,6 +9,7 @@
   },
   "homepage": "https://github.com/OlgaGulyakevich/optikit",
   "repository": "https://github.com/OlgaGulyakevich/optikit",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/OlgaGulyakevich/optikit#readme",
   "supportUrl": "https://github.com/OlgaGulyakevich/optikit/issues",
   "license": "MIT",
