@@ -13,14 +13,14 @@
  */
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
-export const printable = (message: string): string => message.replace(CONTROL, '');
+const printable = (message: string): string => message.replace(CONTROL, '');
 
 /**
  * Every line after the first, indented. A file name can hold a line feed, and the text after it
  * would otherwise start a line of its own that reads like optikit's (`✓ all icons centred`) or
  * like a CI log command (`::error::`), which only counts at the start of a line.
  */
-const contained = (message: string): string =>
+export const contained = (message: string): string =>
   printable(message)
     .split('\n')
     .map((line, i) => (i === 0 || line === '' ? line : `  ${line}`))

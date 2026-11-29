@@ -17,4 +17,15 @@ describe('commander errors', { timeout: 30_000 }, () => {
     expect(run.stderr).not.toContain('\u001b');
     expect(run.stderr).not.toContain('\u0007');
   });
+
+  // Code review of 0.12.0, finding 7: a line feed survived, so a name could start a line of its
+  // own, such as a CI log command.
+  it('cannot start a line of their own from an argument', () => {
+    const run = spawnSync(process.execPath, ['--import', 'tsx', CLI, 'favicon', 'logo.png', 'x\n::error::fake.png'], {
+      encoding: 'utf8',
+    });
+
+    expect(run.stderr).toContain('too many arguments');
+    expect(run.stderr).not.toContain('\n::error::');
+  });
 });
