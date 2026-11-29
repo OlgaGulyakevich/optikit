@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
+## [Unreleased]
+
+### Added
+
+- `font`: a font file a client or a designer sends (TTF, OTF, WOFF) becomes woff2, optionally cut to `--subset latin,cyrillic` (also `latin-ext`, `cyrillic-ext`, `greek`), with `fonts.css` holding the `@font-face` rules read from the font itself. Inter, a 875 KB variable TTF, came out at 339 KB with every glyph and 123 KB with Latin and Cyrillic; its axes, OpenType features and licence text were kept. A font that marks itself as not embeddable gets a warning.
+- `check`: one pass over the folder a site serves, reporting a clip that is not faststart, an SVG a screen reader would skip, a file or folder name that breaks a link, and an `<img>` or `<video>` in built HTML without `width` and `height`. Report only, exit 1 on any defect; `--skip` leaves kinds out, `--json` prints one object for scripts, hooks and agents.
+- `svg check`: fails an `aria` reference to an id the file lacks, a name without `role="img"`, and `role="img"` without a name. An SVG with no name of its own passes by default, since icon sets are named where they are used; `--require-name` fails it.
+- A Claude Code plugin: `/plugin install optikit --marketplace OlgaGulyakevich/optikit` brings the skills and a hook that runs `check` on each SVG, HTML page or clip the agent writes.
+- `SECURITY.md`: how to report a vulnerability, and what optikit does with files.
+
+### Fixed
+
+- With inputs from different top-level folders (`~/Library/Fonts` and `/System/Library/Fonts`), or relative and absolute paths mixed, outputs were written outside `--out`. They now stay under it, for every command.
+- A control character in a file name or in a font's name reached the terminal, and a newline in a font's name broke out of the CSS string in `fonts.css`. Both are now dropped or escaped.
+
 ## [0.11.1] - 2026-11-29
 
 ### Fixed
