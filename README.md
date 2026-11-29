@@ -68,15 +68,22 @@ Set up optikit in this project.
    package manager. If an install policy (a minimum release age, for one)
    blocks it, stop and ask me. Do not change the policy.
 3. If the project has video, run `ffmpeg -version` and tell me if it is missing.
-4. Run `npx --no -- optikit skill --install <your folder of skills>`
+4. If you are Claude Code, ask me whether to add the optikit plugin: the
+   skills plus a hook that runs `optikit check` on every SVG, page or clip
+   you write. If I say yes: check for a machine-wide optikit with
+   `cd ~ && optikit --version`; if there is none, ask me before
+   `npm i -g @gulyakevich/optikit`. Then run
+   `claude plugin install optikit --marketplace OlgaGulyakevich/optikit`,
+   tell me to restart Claude Code, and skip step 5.
+5. Run `npx --no -- optikit skill --install <your folder of skills>`
    (for Claude Code: ~/.claude/skills). Keep `--no`: it stops npx from
    downloading, and the bare name `optikit` on npm is another package.
-5. Add to AGENTS.md or CLAUDE.md of this project (create AGENTS.md if
+6. Add to AGENTS.md or CLAUDE.md of this project (create AGENTS.md if
    neither exists): "Images outside the framework's image component,
    video, posters, favicons and SVG go through optikit. How: the skills
    optikit, optikit-video and optikit-icons; without them installed, read
    one with `npx --no -- optikit skill <name>`."
-6. Read the skills that fit this project (`npx --no -- optikit skill
+7. Read the skills that fit this project (`npx --no -- optikit skill
    optikit`, `optikit-video`, `optikit-icons`), then list the
    files in this project that optikit would prepare and where the results
    would go. Ask me before you run anything.
