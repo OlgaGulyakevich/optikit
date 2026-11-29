@@ -27,7 +27,7 @@ The quality bar of optikit. Each line is a number and a command, so a machine ch
 
 | Metric | Value (28 Nov 2026) | Direction |
 | --- | --- | --- |
-| Tests | 318 | does not go down |
+| Tests | 320 | does not go down |
 | Package size (`npm pack --dry-run`) | 81.8 kB | does not grow without a new command |
 | Runtime dependencies | 7 | does not grow without a reason |
 
