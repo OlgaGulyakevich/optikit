@@ -92,9 +92,11 @@ Video needs [ffmpeg](https://ffmpeg.org) on the machine; everything else runs on
 
 **In Claude Code, as a plugin.** It brings the three skills and a hook: after the agent writes an SVG, an HTML page or a clip, `optikit check` runs on that file, and a defect goes back to the agent to fix. The CLI itself still comes from npm, and the hook uses only a machine-wide install (`npm i -g @gulyakevich/optikit` or Volta): it runs without asking, so it never runs a binary from the project folder.
 
-```text
-/plugin install optikit --marketplace OlgaGulyakevich/optikit
+```bash
+claude plugin install optikit --marketplace OlgaGulyakevich/optikit
 ```
+
+That is for your terminal; in a Claude Code chat, type the same after a slash: `/plugin install optikit --marketplace OlgaGulyakevich/optikit`. To update, `claude plugin update optikit@optikit`.
 
 <details>
 <summary><b>Install by hand, and update</b></summary>
