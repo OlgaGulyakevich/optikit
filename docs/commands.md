@@ -133,6 +133,18 @@ optikit svg ./icons --keep-scripts          # keep interactive/animated SVGs int
 - **Executable content is removed by default**: `<script>`, `on*` handlers and `javascript:` links. svgo does not do this on its own, and an optimized SVG usually goes straight onto a page, where an inline `<script>` runs with the page's origin. Each affected file is named in the output, so nothing vanishes silently. Pass `--keep-scripts` if the SVG is meant to be interactive. This is a safe default, **not a sanitizer**: for SVG from an untrusted source, sanitize properly (e.g. DOMPurify) before putting it on a page.
 - A file svgo cannot parse is reported by name and **skipped**; the rest of the batch still runs, and the command exits non-zero so CI notices.
 
+## `svg check`: fail a build on an SVG a screen reader would skip
+
+```bash
+optikit svg check ./src/icons                  # ✓ per file, exit 1 if any fails
+optikit svg check ./public/art --require-name  # files placed as is must carry a name
+```
+
+- Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name.
+- An SVG with no name of its own passes by default and is counted in a summary line: an icon set is usually named (`aria-label`) or hidden (`aria-hidden="true"`) where each icon is used. `--require-name` fails it, for SVGs that land on the page as they are.
+- An SVG with `aria-hidden="true"`, `role="presentation"` or `role="none"` is decorative and passes.
+- Also exits non-zero when **nothing was found**, like `video check`. Writes nothing.
+
 ## `favicon`: full favicon set from one image
 
 ```bash

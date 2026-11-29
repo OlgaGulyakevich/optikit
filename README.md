@@ -129,6 +129,7 @@ Put the check into the build:
 | `placeholder` | tiny recognisable images and aspect ratios, as JSON |
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
+| `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
 | `skill` | the instructions for your coding agent |
@@ -160,10 +161,8 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 Ideas for later. None is promised.
 
-- **`svg check`.** A gate for CI, like `video check`. It fails on an SVG that has no name for a screen reader, or an `aria` reference that points nowhere.
-- **`dims`.** Writes `width` and `height` into your markup, so the page stops jumping while images load.
 - **`font`.** Cuts a font down to the characters you use and writes woff2.
-- **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows.
+- **`check` for a whole folder.** One pass over `public/` that lists every defect optikit knows, `<img>` without `width` and `height` among them.
 - **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
 
 If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.
