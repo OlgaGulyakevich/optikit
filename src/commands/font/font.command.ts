@@ -6,10 +6,10 @@ import { describeInput } from '../../core/input.schema.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
+import { collectInputs, fileExists, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { fontInfoOf, type FontJob } from '../../tools/font.tool.js';
 import { describeShrink } from '../../utils/file-size.js';
-import { fontFaceCss, type FontFace } from '../../utils/font-face.js';
+import { fontFaceCss, mergeFontCss, type FontFace } from '../../utils/font-face.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { SUBSET_NAMES, subsetText, unicodeRange } from '../../utils/unicode-subsets.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
@@ -53,6 +53,13 @@ export const fontCommand: CliCommand = {
     const range = config.subset ? unicodeRange(config.subset) : undefined;
     const faces: FontFace[] = [];
 
+    // Read and check the fonts.css of earlier runs now, before any font is converted: a file
+    // optikit did not write stops the run here, not after the work.
+    const cssOutput = join(config.out, CSS_FILE);
+    await prepareOutput(cssOutput, config.out);
+    const existingCss = (await fileExists(cssOutput)) ? await readFile(cssOutput, 'utf8') : undefined;
+    mergeFontCss(existingCss, [], cssOutput);
+
     const failed = await runBatch(files, (input) => input, async (input) => {
       const stem = basename(input, extname(input));
       const output = outputPath(config.out, join(config.out, relative(base, dirname(input)), `${stem}.woff2`), config.webNames);
@@ -83,10 +90,8 @@ export const fontCommand: CliCommand = {
 
     if (faces.length > 0) {
       const css = fontFaceCss(faces);
-      const cssOutput = join(config.out, CSS_FILE);
-      await prepareOutput(cssOutput, config.out);
-      await writeFile(cssOutput, `/* optikit font: @font-face rules for the fonts in this folder */\n${css}`);
-      logger.success(cssOutput);
+      await writeFile(cssOutput, mergeFontCss(existingCss, faces, cssOutput));
+      logger.success(existingCss === undefined ? cssOutput : `${cssOutput} (rules of earlier runs kept)`);
       logger.text(`\n${css}`);
     }
     assertNoFailures(failed, files.length);

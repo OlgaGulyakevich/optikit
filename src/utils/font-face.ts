@@ -37,3 +37,34 @@ export const fontFaceCss = (faces: readonly FontFace[]): string =>
       ].join('\n'),
     )
     .join('\n');
+
+/** The first line of every fonts.css optikit writes: how a later run knows the file is its own. */
+export const FONTS_CSS_HEADER = '/* optikit font: @font-face rules for the fonts in this folder */';
+
+/** One rule as `fontFaceCss` writes it, and its `src` url as written (quoted and escaped). */
+const RULE = /@font-face \{\n[\s\S]*?\n\}\n/g;
+const SRC = /^ {2}src: url\((".*")\) format\("woff2"\);$/m;
+
+/**
+ * The fonts.css after a run. Fonts often arrive one at a time, so the rules of earlier runs stay,
+ * a font written again gets its rule replaced, and new fonts are added. Sorted by url, so a re-run
+ * gives a clean diff.
+ *
+ * @param existing - the file as it is on disk, or undefined when there is none
+ * @throws Error when `existing` was not written by optikit, so a hand-written fonts.css survives
+ */
+export const mergeFontCss = (existing: string | undefined, faces: readonly FontFace[], path: string): string => {
+  const rules = new Map<string, string>();
+  if (existing !== undefined) {
+    if (!existing.startsWith(FONTS_CSS_HEADER)) {
+      throw new Error(`${path} was not written by optikit, so it was left alone. Move it, or pick another --out.`);
+    }
+    for (const [rule] of existing.matchAll(RULE)) {
+      const url = SRC.exec(rule)?.[1];
+      if (url !== undefined) rules.set(url, rule);
+    }
+  }
+  for (const face of faces) rules.set(quote(face.url), fontFaceCss([face]));
+  const sorted = [...rules].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, rule]) => rule);
+  return `${FONTS_CSS_HEADER}\n${sorted.join('\n')}`;
+};

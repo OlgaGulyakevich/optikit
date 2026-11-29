@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Fixed
 
+- `font` run again into the same `--out` (Regular now, Bold next week) overwrote `fonts.css` and dropped the earlier rules. The rules already there are now kept, a font written again gets its rule replaced, and a `fonts.css` that optikit did not write stops the run before any font is converted.
 - `check` found nothing when its path went through `..` or sat inside a hidden folder (a worktree under `.claude/`), and it never named a bad folder that held every file. Hidden folders and `node_modules` are now skipped only below the input, and folder names are judged from the input folder.
 - With inputs from different top-level folders (`~/Library/Fonts` and `/System/Library/Fonts`), or relative and absolute paths mixed, outputs were written outside `--out`. They now stay under it, for every command, and so do inputs that climb through `..` to different depths (`../shared/logo.png hero.png`).
 - A control character in a file name or in a font's name reached the terminal, and a newline in a font's name broke out of the CSS string in `fonts.css`. Both are now dropped or escaped.
