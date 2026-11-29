@@ -172,7 +172,7 @@ describe('prepareOutput', () => {
   });
 
   it('refuses a link at the output path', async () => {
-    await expect(prepareOutput(join(out, 'a.svg'), out)).rejects.toThrow(/symbolic link/);
+    await expect(prepareOutput(join(out, 'a.svg'), out)).rejects.toThrow(/symbolic link: optikit does not write through one\. Remove it, or pick another --out\.$/);
   });
 
   it('refuses a linked folder on the way, before making anything inside it', async () => {
@@ -191,7 +191,9 @@ describe('prepareOutput', () => {
     const cwd = process.cwd();
     process.chdir(root);
     try {
-      await expect(prepareOutput(join('linked-out', 'e.svg'), 'linked-out')).rejects.toThrow(/symbolic link/);
+      // Laravel's public/storage is a link on purpose (code review of 0.12.0, finding 9): the
+      // message names the way round it.
+      await expect(prepareOutput(join('linked-out', 'e.svg'), 'linked-out')).rejects.toThrow(/symbolic link.*absolute path/);
     } finally {
       process.chdir(cwd);
     }

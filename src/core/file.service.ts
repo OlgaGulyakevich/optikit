@@ -57,13 +57,15 @@ export const prepareOutput = async (output: string, outRoot: string, source?: st
   const absolute = isAbsolute(outRoot);
   const rootSteps = absolute ? [] : toPosixPath(normalize(outRoot)).split('/');
   let path = absolute ? outRoot : '';
-  for (const step of [...rootSteps, ...steps.split('/')]) {
+  for (const [i, step] of [...rootSteps, ...steps.split('/')].entries()) {
     path = path === '' ? step : join(path, step);
     const stats = await lstat(path).catch(() => undefined);
     if (stats === undefined) break; // nothing deeper exists either
-    if (stats.isSymbolicLink()) {
-      throw new Error(`${path} is a symbolic link: optikit does not write through one. Remove it, or pick another --out.`);
-    }
+    if (!stats.isSymbolicLink()) continue;
+    // A link in the --out path itself can be the project's own (Laravel's public/storage): an
+    // absolute --out is used as it resolves, so that is the way round it.
+    const own = i < rootSteps.length ? ' If the link is yours, pass --out as an absolute path.' : '';
+    throw new Error(`${path} is a symbolic link: optikit does not write through one. Remove it, or pick another --out.${own}`);
   }
   await mkdir(dirname(output), { recursive: true });
 
