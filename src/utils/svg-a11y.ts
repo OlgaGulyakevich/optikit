@@ -51,6 +51,14 @@ const parse = (source: string): XastElement | undefined => {
 };
 
 /**
+ * How much of the ids a report quotes. An id is text from the file, and the plugin hook hands the
+ * report to the agent: quoted and cut short, an id cannot carry a sentence that reads like an
+ * instruction.
+ */
+const MAX_ID = 32;
+const MAX_IDS = 3;
+
+/**
  * Check one SVG for what a screen reader meets when it is inlined. Fails only what is wrong in
  * the file itself, however it is used: an ARIA reference to an id the file lacks, a name without
  * `role="img"` (some screen readers skip it), `role="img"` without a name. Named and decorative
@@ -73,7 +81,9 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
       ...new Set(all.flatMap((node) => (node.attributes[attr] ?? '').split(/\s+/).filter((id) => id && !ids.has(id)))),
     ];
     if (missing.length === 0) continue;
-    const list = missing.map((id) => `#${id}`).join(', ');
+    const shown = missing.slice(0, MAX_IDS).map((id) => `"#${id.length > MAX_ID ? `${id.slice(0, MAX_ID - 1)}…` : id}"`);
+    const rest = missing.length - shown.length;
+    const list = `${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`;
     problems.push(`${attr} points to ${list}, which ${missing.length === 1 ? 'is' : 'are'} not in the file`);
   }
 
