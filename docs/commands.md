@@ -140,7 +140,7 @@ optikit svg check ./src/icons                  # ✓ per file, exit 1 if any fai
 optikit svg check ./public/art --require-name  # files placed as is must carry a name
 ```
 
-- Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name.
+- Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name, unless the SVG is hidden with `aria-hidden="true"` (as Font Awesome writes its icons).
 - An SVG with no name of its own passes by default and is counted in a summary line: an icon set is usually named (`aria-label`) or hidden (`aria-hidden="true"`) where each icon is used. `--require-name` fails it, for SVGs that land on the page as they are.
 - An SVG with `aria-hidden="true"`, `role="presentation"` or `role="none"` is decorative and passes.
 - Also exits non-zero when **nothing was found**, like `video check`. Writes nothing.

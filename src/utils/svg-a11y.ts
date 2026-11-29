@@ -102,7 +102,7 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
   if (!decorative && named && role !== 'img') {
     problems.push('it has a name but no role="img": add role="img" to the root <svg>, or screen readers may skip it');
   }
-  if (role === 'img' && !named) problems.push('it has role="img" but no name: add a <title> or aria-label');
+  if (!decorative && role === 'img' && !named) problems.push('it has role="img" but no name: add a <title> or aria-label');
 
   if (problems.length > 0) return { status: 'failed', problems };
   if (decorative) return { status: 'decorative' };

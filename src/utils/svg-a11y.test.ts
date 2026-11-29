@@ -94,6 +94,12 @@ describe('checkSvgA11y: what fails', () => {
     });
   });
 
+  // Font Awesome writes this (code review of 0.12.0, finding 4): hidden from screen readers, so
+  // a name is neither needed nor heard, and role="img" does no harm.
+  it('passes a hidden icon that also carries role="img"', () => {
+    expect(checkSvgA11y(svg('aria-hidden="true" role="img"', '<path d="M0 0h1v1z"/>'))).toEqual({ status: 'decorative' });
+  });
+
   it('throws on a file that is not valid SVG', () => {
     expect(() => checkSvgA11y('<svg><g></svg>')).toThrow();
   });
