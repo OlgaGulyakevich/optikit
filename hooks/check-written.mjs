@@ -4,6 +4,9 @@
 // is printed on stderr with exit 2, which Claude Code shows to the agent, so it can fix the file
 // before moving on. When optikit is not installed, or the file is of another kind, it does nothing.
 import { spawnSync } from 'node:child_process';
+import { accessSync, constants, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 
 const CHECKED = /\.(svg|html?|mp4|m4v|mov)$/i;
@@ -24,14 +27,48 @@ if (typeof file !== 'string' || !CHECKED.test(file)) process.exit(0);
 // file path as part of a command line. The path comes from the agent's edit: skip rather than risk it.
 if (process.platform === 'win32') process.exit(0);
 
-// Only the optikit the person installed for the machine (on the PATH). A hook runs without asking,
-// so it must not run a binary from the project: in a cloned repository, node_modules/.bin could hold
-// anything. Not npx either: outside a project that depends on optikit it looks up the registry,
-// where the bare name `optikit` is someone else's package.
-const bin = 'optikit';
+// Only the optikit the person installed for the machine. A hook runs without asking, so it must not
+// run a binary from the project: in a cloned repository, node_modules/.bin could hold anything. Not
+// npx either: outside a project that depends on optikit it looks up the registry, where the bare name
+// `optikit` is someone else's package.
+const project = typeof event?.cwd === 'string' ? event.cwd : process.cwd();
+const real = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+const roots = [real(project), real(process.cwd())];
+const inProject = (path) =>
+  roots.some((root) => {
+    const rel = relative(root, path);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  });
 
+// PATH is walked here rather than left to spawn: a relative entry (`node_modules/.bin`) resolves
+// against the project, and npx or an npm script puts the project's own folder on PATH.
+const findOptikit = () => {
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    if (!isAbsolute(dir)) continue;
+    const candidate = join(dir, 'optikit');
+    try {
+      accessSync(candidate, constants.X_OK);
+    } catch {
+      continue;
+    }
+    if (!inProject(real(dir)) && !inProject(real(candidate))) return candidate;
+  }
+  return undefined;
+};
+const bin = findOptikit();
+if (bin === undefined) process.exit(0);
+
+// The run starts outside the project: a version manager's shim (Volta) picks the project's own copy
+// when the project lists optikit as a dependency, and it finds the project from the working folder.
 // `dims` is left out: a box sized by CSS does not jump, and an edit-time hook cannot see the CSS.
-const run = spawnSync(bin, ['check', file, '--skip', 'dims', '--json'], { encoding: 'utf8', timeout: 20_000 });
+const target = resolve(project, file);
+const run = spawnSync(bin, ['check', target, '--skip', 'dims', '--json'], { cwd: tmpdir(), encoding: 'utf8', timeout: 20_000 });
 if (run.error || run.stdout.trim() === '') process.exit(0);
 
 let report;

@@ -2,7 +2,7 @@
   "name": "optikit",
   "displayName": "optikit",
   "version": "0.12.0",
-  "description": "Skills and a check for the assets frameworks leave to you: video, posters, favicons, SVG, fonts and icons. After the agent writes an SVG, an HTML page or a clip, a hook runs optikit check on it. Needs the optikit CLI (npm i -D @gulyakevich/optikit) and, for video, ffmpeg.",
+  "description": "Skills and a check for the assets frameworks leave to you: video, posters, favicons, SVG, fonts and icons. After the agent writes an SVG, an HTML page or a clip, a hook runs optikit check on it. Needs the optikit CLI installed for the machine (npm i -g @gulyakevich/optikit, or Volta) and, for video, ffmpeg.",
   "author": {
     "name": "Olga Gulyakevich",
     "url": "https://github.com/OlgaGulyakevich"

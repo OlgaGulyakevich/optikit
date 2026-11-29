@@ -21,6 +21,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - `svg`: a script that a text check cannot see (`<s:script>`, `srcdoc` inside `<foreignObject>`, `&#106;avascript:`) was removed by svgo and then copied back with the original, when the original was the smaller file. The decision now asks svgo's own parse, and the file is reported as stripped.
 - Every command that writes followed a symbolic link already sitting in the output folder, so a cloned repository or a client's archive could overwrite a file outside `--out` (`optimized/a.svg -> ~/.zshrc`). A link at the output path, or at a folder on the way to it, is now refused before anything is written. `--out` itself is used as it resolves. The pass log of `video compress --max` moved out of the output folder into a temporary folder of its own.
+- The plugin hook found `optikit` by its bare name, so a binary from the open project could still run without a prompt: through a relative or project folder on `PATH`, or through Volta, whose shim runs the project's own copy when the project lists optikit as a dependency. The hook now walks `PATH` itself, skips those folders, and starts optikit outside the project.
 
 ## [0.11.1] - 2026-11-29
 
