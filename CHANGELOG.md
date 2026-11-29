@@ -26,6 +26,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `favicon` (and every image command) opened the source by its path, so librsvg resolved an SVG's `<image href>` and `xi:include` against its folder: a logo could draw a neighbouring `.env` or photo into icons that get published. Sources are now read as bytes, which leaves an SVG nothing to resolve against.
 - A folder given as input was walked through the symbolic links inside it, so `photos/more -> ~/Pictures` in a client's folder put the person's own photos into the output. Links met on the way are no longer followed; a file or folder named directly still is.
 - A line feed in a file name let the rest of the name print as a line of its own, one that could pass for optikit's (`✓ all 40 icons centred`) or for a CI log command. Every line of a message after the first is now indented.
+- commander's own errors (`too many arguments`, `unknown command`) echoed the arguments raw, so a file name brought in by an unquoted `*.png` could drive the terminal with escape sequences. They now pass the same filter as every other message.
 
 ## [0.11.1] - 2026-11-29
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Command } from 'commander';
 import { ZodError } from 'zod';
 import type { CliCommand } from './core/command.js';
-import { logger } from './core/logger.js';
+import { logger, printable } from './core/logger.js';
 import { formatIssues } from './utils/format-issues.js';
 import { imgCommand } from './commands/img/img.command.js';
 import { ogCommand } from './commands/og/og.command.js';
@@ -36,7 +36,10 @@ program
   .description(
     'Cover what frameworks leave to you (video, posters, favicons, SVG, icons) and catch defects before production.',
   )
-  .version(version, '-v, --version', 'output the current version');
+  .version(version, '-v, --version', 'output the current version')
+  // commander's own errors echo the arguments, and a shell glob turns file names into arguments.
+  // Set before the commands are added, so each of them inherits it.
+  .configureOutput({ writeErr: (text) => process.stderr.write(printable(text)) });
 
 // Command registry — add a command here and it is wired up uniformly.
 const commands: CliCommand[] = [

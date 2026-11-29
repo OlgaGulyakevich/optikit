@@ -13,7 +13,7 @@
  */
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
-const printable = (message: string): string => message.replace(CONTROL, '');
+export const printable = (message: string): string => message.replace(CONTROL, '');
 
 /**
  * Every line after the first, indented. A file name can hold a line feed, and the text after it
