@@ -153,6 +153,7 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 - Sources are never changed. Output mirrors the input inside `--out`, and a second run skips its own output.
 - Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
+- No network, no shell: files are read and new ones written, ffmpeg gets its arguments as an array, SVG loses its scripts. Releases come from GitHub Actions with provenance and no npm token. More in [SECURITY.md](SECURITY.md).
 - TypeScript strict, four engines (sharp, ffmpeg, svgo, png-to-ico) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
 
 ## What's next
