@@ -34,6 +34,10 @@ const tablesOf = (font: Uint8Array): Map<string, DataView> => {
   return tables;
 };
 
+/** C0 and C1 control characters, DEL included: never part of a name, and unsafe in CSS and a terminal. */
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
 /** A name record's text: Windows records are UTF-16BE, Mac Roman ones read as Latin-1. */
 const nameOf = (table: DataView | undefined, id: number): string | undefined => {
   if (!table || table.byteLength < 6) return undefined;
@@ -56,7 +60,8 @@ const nameOf = (table: DataView | undefined, id: number): string | undefined => 
     found.push({ platform, text });
   }
   // A Windows record is the one browsers and design tools show.
-  return (found.find((f) => f.platform === 3) ?? found[0])?.text.trim() || undefined;
+  // The text comes from whoever made the file: control characters are dropped before it reaches CSS or a terminal.
+  return (found.find((f) => f.platform === 3) ?? found[0])?.text.replace(CONTROL, '').trim() || undefined;
 };
 
 /** The wght axis of a variable font as [min, max], or nothing. */

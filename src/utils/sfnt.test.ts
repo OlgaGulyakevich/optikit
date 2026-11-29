@@ -115,6 +115,15 @@ describe('readFontInfo', () => {
     }
   });
 
+  // The name comes from a stranger's file: a newline would end the CSS string in fonts.css,
+  // and an escape sequence would reach the terminal.
+  it('strips control characters from the family name, falling back to "font" when nothing is left', () => {
+    const evil = sfnt([os2({ weight: 400, fsType: 0, italic: false }), name([{ id: 1, text: 'Brand\n}body{\u001b[31m' }])]);
+    expect(readFontInfo(evil).family).toBe('Brand}body{[31m');
+    const empty = sfnt([os2({ weight: 400, fsType: 0, italic: false }), name([{ id: 1, text: '\u0007\u001b' }])]);
+    expect(readFontInfo(empty).family).toBe('font');
+  });
+
   it('falls back to "font" and 400 when the tables are missing', () => {
     expect(readFontInfo(sfnt([]))).toEqual({ family: 'font', weight: 400, italic: false, embedding: 'allowed' });
   });

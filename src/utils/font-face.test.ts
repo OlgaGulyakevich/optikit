@@ -26,6 +26,12 @@ describe('fontFaceCss', () => {
     expect(css).toContain('  unicode-range: U+0400-045F;\n');
   });
 
+  it('escapes a newline or another control character, so a family name cannot end the CSS string', () => {
+    const css = fontFaceCss([{ family: 'A\n}body{color:red', weight: 400, italic: false, url: 'a.woff2' }]);
+    expect(css).toContain('font-family: "A\\a }body{color:red";');
+    expect(css.split('\n').filter((line) => line.includes('body{'))).toHaveLength(1);
+  });
+
   it('escapes a quote or a backslash in the family name', () => {
     expect(fontFaceCss([{ family: 'A "B" \\C', weight: 400, italic: false, url: 'a.woff2' }])).toContain(
       'font-family: "A \\"B\\" \\\\C";',
