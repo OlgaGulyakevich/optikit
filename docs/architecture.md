@@ -12,7 +12,7 @@ cli → commands → tools → core / utils
 
 - **cli**: the entry point: parses arguments and registers commands.
 - **commands**: one task per command (`img`, `og`, `video`, `svg`, `favicon`, `trim`, `placeholder`, `icon`), including presets and input validation.
-- **tools**: the engines that actually do the work (sharp, ffmpeg, svgo, png-to-ico), hidden behind a single interface.
+- **tools**: the engines that actually do the work (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz through subset-font), hidden behind a single interface.
 - **core / utils**: shared contracts, services, and pure helper functions.
 
 Extensibility is the design goal: **adding a new engine means adding one new strategy in `src/tools/`**, and the core never changes. A command that reuses an existing engine is even cheaper: `trim`, for example, just adds a `SharpJob.trim` option plus a command folder; `icon audit` adds `SvgoJob.opticalFix` and reuses sharp to rasterize.
@@ -52,7 +52,8 @@ optikit/
 │   │   ├── sharp.tool.ts           #   implements Tool<SharpJob>
 │   │   ├── ffmpeg.tool.ts          #   implements Tool<FfmpegJob> (spawn + ffprobe inside)
 │   │   ├── svgo.tool.ts
-│   │   └── ico.tool.ts             #   png-to-ico
+│   │   ├── ico.tool.ts             #   png-to-ico
+│   │   └── font.tool.ts            #   HarfBuzz (subset-font, WebAssembly)
 │   ├── core/                       # ── framework
 │   │   ├── tool.ts                 #   contracts: Tool<Job>, ToolResult, Engine
 │   │   ├── tool.factory.ts         #   Factory: engine → Tool
@@ -82,7 +83,7 @@ optikit/
 
 | Pattern | Where | How |
 | --- | --- | --- |
-| **Strategy** | `src/tools/*` | `Tool<Job>`: sharp / ffmpeg / svgo / ico are interchangeable engines. A new tool is a new file. |
+| **Strategy** | `src/tools/*` | `Tool<Job>`: sharp / ffmpeg / svgo / ico / harfbuzz are interchangeable engines. A new tool is a new file. |
 | **Factory** | `core/tool.factory.ts` | Maps `engine → Tool` via a registry. |
 | **Command** | `src/commands/*` | `CliCommand` + presets = a task with its settings. |
 | **Generics** | `Tool<Job>`, `z.infer<typeof schema>` | Type-safe config per tool, derived from the validation schema. |
@@ -95,7 +96,7 @@ Contracts are the skeleton of the app: commands and tools are built on top of re
 
 ```ts
 // core/tool.ts: Strategy contract
-export type Engine = 'sharp' | 'ffmpeg' | 'svgo' | 'ico';
+export type Engine = 'sharp' | 'ffmpeg' | 'svgo' | 'ico' | 'harfbuzz';
 
 export interface ToolResult {
   readonly outputs: readonly string[]; // paths of generated files
@@ -147,7 +148,7 @@ argv → commander → CliCommand.run(raw)
 
 ## spawn vs in-process
 
-`ffmpeg` is an external binary, driven via `spawn` and communication over stdout/stderr. `sharp`, `svgo`, and `png-to-ico` are npm libraries called as functions returning a `Promise`. The single `Tool<Job>.run()` interface **hides this difference inside each strategy**: `FfmpegTool` wraps `spawn` + `ffprobe` in a Promise, while `SharpTool` simply `await`s `sharp(...)`. The caller never needs to know how an engine runs, which is the point of the Strategy pattern.
+`ffmpeg` is an external binary, driven via `spawn` and communication over stdout/stderr. `sharp`, `svgo`, `png-to-ico` and `subset-font` are npm libraries called as functions returning a `Promise`. The single `Tool<Job>.run()` interface **hides this difference inside each strategy**: `FfmpegTool` wraps `spawn` + `ffprobe` in a Promise, while `SharpTool` simply `await`s `sharp(...)`. The caller never needs to know how an engine runs, which is the point of the Strategy pattern.
 
 ## Testing strategy
 
@@ -155,6 +156,6 @@ Tests target the **pure logic** (no IO): output naming & retina rules, common ba
 
 The atom walker takes a `read(offset, length)` callback instead of a path, so tests feed it an in-memory buffer; the command layer passes a real file handle.
 
-A few tests touch the disk or run sharp for real, because the result is the point: `collectInputs` against files named with parentheses and brackets, favicon corners, placeholders, and a triangle rendered through sharp, the only way to prove the SVG → pixels → offset chain. librsvg is in-process and deterministic. ffmpeg stays out, because CI doesn't have it. The engines themselves (sharp, ffmpeg, svgo, png-to-ico) are not unit-tested: that responsibility belongs to the upstream libraries.
+A few tests touch the disk or run sharp for real, because the result is the point: `collectInputs` against files named with parentheses and brackets, favicon corners, placeholders, and a triangle rendered through sharp, the only way to prove the SVG → pixels → offset chain. librsvg is in-process and deterministic. ffmpeg stays out, because CI doesn't have it. The engines themselves (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz) are not unit-tested: that responsibility belongs to the upstream libraries.
 
 CI runs everything on Ubuntu, and the input-path tests on Windows as well, since backslash paths can only be proven there.
