@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { accessSync, constants, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, posix, resolve, win32 } from 'node:path';
+import { extname, join, posix, resolve, win32 } from 'node:path';
 import type { Tool, ToolResult } from '../core/tool.js';
 
 /**
@@ -52,11 +52,30 @@ const spawnMedia = (name: 'ffmpeg' | 'ffprobe', args: string[]) =>
   spawn(binary(name), args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
+ * The demuxer for each extension optikit reads. ffmpeg picks one from the content, so a
+ * `clip.mp4` that holds an HLS playlist or a concat list would be followed to the files it names;
+ * older builds detect HLS by content. With the demuxer pinned, such a file fails to open.
+ */
+const DEMUXER: Record<string, string> = {
+  '.mp4': 'mov',
+  '.m4v': 'mov',
+  '.mov': 'mov',
+  '.webm': 'matroska',
+  '.mkv': 'matroska',
+  '.avi': 'avi',
+  '.gif': 'gif',
+};
+
+/**
  * The input of an ffmpeg or ffprobe call. ffmpeg reads a leading `scheme:` as a protocol, and a
  * name from someone else's tree can start with one (`file:`, `http:`, `concat:`). An absolute path
- * cannot, and the whitelist keeps the input to plain files whatever the name.
+ * cannot, the whitelist keeps the input to plain files, and the demuxer follows the extension.
  */
-export const inputArgs = (path: string): string[] => ['-protocol_whitelist', 'file', '-i', resolve(path)];
+export const inputArgs = (path: string): string[] => {
+  const demuxer = DEMUXER[extname(path).toLowerCase()];
+  if (demuxer === undefined) throw new Error(`${path}: not a video optikit reads (mp4, mov, m4v, webm, mkv, avi, gif).`);
+  return ['-protocol_whitelist', 'file', '-f', demuxer, '-i', resolve(path)];
+};
 
 /**
  * A resolution ceiling. `width` caps the width (an explicit `--max-width`); `long` caps the

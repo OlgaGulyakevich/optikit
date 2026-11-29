@@ -12,7 +12,21 @@ describe('inputArgs', () => {
   });
 
   it('allows only the file protocol for the input', () => {
-    expect(inputArgs('clip.mp4').slice(0, 3)).toEqual(['-protocol_whitelist', 'file', '-i']);
+    expect(inputArgs('clip.mp4').slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
+  });
+
+  // A `clip.mp4` holding an HLS playlist or a concat list would otherwise be followed.
+  it.each([
+    ['clip.mp4', 'mov'],
+    ['Clip.MOV', 'mov'],
+    ['clip.webm', 'matroska'],
+    ['loop.gif', 'gif'],
+  ])('pins the demuxer of %s to %s', (path, demuxer) => {
+    expect(inputArgs(path).slice(2, 5)).toEqual(['-f', demuxer, '-i']);
+  });
+
+  it('refuses a file of a kind optikit does not read', () => {
+    expect(() => inputArgs('list.m3u8')).toThrow(/not a video optikit reads/);
   });
 });
 
