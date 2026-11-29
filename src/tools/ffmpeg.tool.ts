@@ -58,10 +58,19 @@ export const scaleFilter = (ceiling: Ceiling | undefined): string | undefined =>
   return `scale=if(gte(iw\\,ih)\\,${capped('iw')}\\,-2):if(gte(iw\\,ih)\\,-2\\,${capped('ih')})`;
 };
 
-const scaleArgs = (job: FfmpegBase): string[] => {
-  const filter = scaleFilter(job.ceiling);
-  return filter === undefined ? [] : ['-vf', filter];
-};
+/**
+ * Square pixels at the size the clip plays at. A clip can store its picture with non-square
+ * pixels (a PAL 16:9 capture: 720×576 at 64:45, played as 1024×576); kept as stored, its
+ * poster, its `width`/`height` and its ceiling all follow the stored size and come out in the
+ * wrong proportions. An unknown ratio counts as 1, and both sides end up even for yuv420p.
+ */
+const SQUARE_PIXELS = 'scale=trunc(iw*sar/2)*2:trunc(ih/2)*2,setsar=1';
+
+/** The `-vf` chain of every encode: square pixels first, then the ceiling, if any. */
+export const videoFilter = (ceiling: Ceiling | undefined): string =>
+  [SQUARE_PIXELS, scaleFilter(ceiling)].filter((part) => part !== undefined).join(',');
+
+const scaleArgs = (job: FfmpegBase): string[] => ['-vf', videoFilter(job.ceiling)];
 
 const audioArgs = (job: FfmpegBase): string[] => (job.mute ? ['-an'] : ['-c:a', 'aac']);
 
@@ -241,7 +250,8 @@ export const sampleGrayFrames = (
 /**
  * Grab one frame at `seconds` as PNG bytes (stdout, no temp file). `-ss` before
  * `-i` seeks fast and still lands on the exact frame; rotation metadata (phone
- * video) is applied, so a portrait clip gives a portrait frame.
+ * video) is applied, so a portrait clip gives a portrait frame; pixels are made
+ * square, so the frame has the proportions the clip plays at.
  */
 export const extractFrame = (input: string, seconds: number): Promise<Buffer> =>
   new Promise((resolve, reject) => {
@@ -254,6 +264,8 @@ export const extractFrame = (input: string, seconds: number): Promise<Buffer> =>
       input,
       '-frames:v',
       '1',
+      '-vf',
+      SQUARE_PIXELS,
       '-f',
       'image2pipe',
       '-c:v',
