@@ -1,0 +1,15 @@
+{
+  "name": "optikit",
+  "description": "optikit, a CLI for the web assets frameworks leave to you, with skills for coding agents.",
+  "owner": {
+    "name": "Olga Gulyakevich",
+    "url": "https://github.com/OlgaGulyakevich"
+  },
+  "plugins": [
+    {
+      "name": "optikit",
+      "source": "./",
+      "description": "Skills and a check for the assets frameworks leave to you: video, posters, favicons, SVG, fonts and icons."
+    }
+  ]
+}
