@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const HOOK = resolve(import.meta.dirname, '../hooks/check-written.mjs');
 
-/** A stand-in for optikit: records the folder it ran in, reports one defect. */
+/** A stand-in for optikit: records the folder it ran in and its PATH, reports one defect. */
 const fakeOptikit = (mark: string) =>
-  `#!/bin/sh\npwd > "${mark}"\necho '{"defects":[{"kind":"svg","message":"no name"}]}'\n`;
+  `#!/bin/sh\nprintf '%s\\n%s\\n' "$(pwd)" "$PATH" > "${mark}"\necho '{"defects":[{"kind":"svg","message":"no name"}]}'\n`;
 
 const runHook = (project: string, path: string) =>
   spawnSync(process.execPath, [HOOK], {
@@ -56,7 +56,16 @@ describe.skipIf(process.platform === 'win32')('plugin hook', { timeout: 30_000 }
   it('runs optikit outside the project folder, so a version manager sees no project', async () => {
     runHook(project, [machine, '/usr/bin', '/bin'].join(delimiter));
 
-    const ranIn = (await readFile(join(root, 'machine-ran'), 'utf8')).trim();
+    const [ranIn = ''] = (await readFile(join(root, 'machine-ran'), 'utf8')).split('\n');
     expect(ranIn.startsWith(project)).toBe(false);
+  });
+
+  // optikit's own `#!/usr/bin/env node` looks `node` up on the PATH it is given (code review of
+  // 0.12.0, finding 2): a project folder left on it would bring a project `node` back.
+  it('hands optikit a PATH without the project folders or relative entries', async () => {
+    runHook(project, ['node_modules/.bin', join(project, 'node_modules', '.bin'), machine, '/usr/bin', '/bin'].join(delimiter));
+
+    const [, path = ''] = (await readFile(join(root, 'machine-ran'), 'utf8')).split('\n');
+    expect(path.split(delimiter)).toEqual([machine, '/usr/bin', '/bin']);
   });
 });

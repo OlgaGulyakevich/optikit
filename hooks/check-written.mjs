@@ -30,7 +30,9 @@ if (process.platform === 'win32') process.exit(0);
 // run a binary from the project: in a cloned repository, node_modules/.bin could hold anything. Not
 // npx either: outside a project that depends on optikit it looks up the registry, where the bare name
 // `optikit` is someone else's package.
-const project = typeof event?.cwd === 'string' ? event.cwd : process.cwd();
+// hooks.json starts this script in `/`, so the project comes only from the event.
+const project = event?.cwd;
+if (typeof project !== 'string' || !isAbsolute(project)) process.exit(0);
 const real = (path) => {
   try {
     return realpathSync(path);
@@ -38,7 +40,7 @@ const real = (path) => {
     return path;
   }
 };
-const roots = [real(project), real(process.cwd())];
+const roots = [real(project)];
 const inProject = (path) =>
   roots.some((root) => {
     const rel = relative(root, path);
@@ -46,17 +48,20 @@ const inProject = (path) =>
   });
 
 // PATH is walked here rather than left to spawn: a relative entry (`node_modules/.bin`) resolves
-// against the project, and npx or an npm script puts the project's own folder on PATH.
+// against the project, and npx or an npm script puts the project's own folder on PATH. The same
+// cleaned PATH goes to optikit, whose `#!/usr/bin/env node` would otherwise find a project `node`.
+// The `node` that runs this script is Claude Code's to find: hooks.json starts it from `/`, which
+// stops a relative entry; an absolute project folder on Claude Code's own PATH is out of reach here.
+const safeDirs = (process.env.PATH ?? '').split(delimiter).filter((dir) => isAbsolute(dir) && !inProject(real(dir)));
 const findOptikit = () => {
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!isAbsolute(dir)) continue;
+  for (const dir of safeDirs) {
     const candidate = join(dir, 'optikit');
     try {
       accessSync(candidate, constants.X_OK);
     } catch {
       continue;
     }
-    if (!inProject(real(dir)) && !inProject(real(candidate))) return candidate;
+    if (!inProject(real(candidate))) return candidate;
   }
   return undefined;
 };
@@ -68,7 +73,12 @@ if (bin === undefined) process.exit(0);
 // temp folder: on Linux `/tmp` is shared, so another user could plant a package.json there.
 // `dims` is left out: a box sized by CSS does not jump, and an edit-time hook cannot see the CSS.
 const target = resolve(project, file);
-const run = spawnSync(bin, ['check', target, '--skip', 'dims', '--json'], { cwd: '/', encoding: 'utf8', timeout: 20_000 });
+const run = spawnSync(bin, ['check', target, '--skip', 'dims', '--json'], {
+  cwd: '/',
+  env: { ...process.env, PATH: safeDirs.join(delimiter) },
+  encoding: 'utf8',
+  timeout: 20_000,
+});
 if (run.error || run.stdout.trim() === '') process.exit(0);
 
 let report;
