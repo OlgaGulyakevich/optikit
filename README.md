@@ -31,7 +31,8 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | | With optikit | Without |
 | --- | --- | --- |
 | Checks passed, of 18 | **18, 18, 18** | 15, 17, 16 |
-| Photo at 2400 px, from 1.21 MB | **348 KB** AVIF | 570 to 637 KB WebP |
+| Photo formats | **WebP, AVIF and JPG**, `@1x` and `@2x` | WebP and JPG, 2 or 3 widths |
+| Lightest 2400 px photo, from 1.21 MB | **348 KB** | 570 to 637 KB |
 | Video at 1080p, from 23.9 MB | **1.59 MB** | 2.44 MB |
 | Inter, from 875 KB | 106 KB | 100 to 115 KB |
 | Play icon, 8.1% off centre | **4.1%** | 8.1%, left as it was |
