@@ -10,7 +10,7 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.svg">
-  <img src="docs/cover-light.svg" width="830" alt="optikit, a developer tool. Two examples: icon audit measures a play icon sitting 1.96 units left of centre in its button; trim crops a 640×400 PNG with transparent padding to 215×216.">
+  <img src="docs/cover-light.svg" width="830" alt="optikit: a developer tool, built for your coding agent. icon audit measures a play icon sitting 1.96 units left of centre in its button. Quick start: npm i -g @gulyakevich/optikit, then paste the Quick start to your agent.">
 </picture>
 </p>
 
