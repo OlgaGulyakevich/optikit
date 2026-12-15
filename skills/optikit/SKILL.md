@@ -23,7 +23,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 
 | What came in | Command | Why this way |
 | --- | --- | --- |
-| Photos, illustrations (PNG, JPG) for `public/` or CSS | `optikit img <dir> --avif` | WebP for every browser, AVIF 30–45% lighter for the ones that take it. Name a large source `name@2x.png` (or pass `--retina`) to get `@1x` and `@2x`: retina screens get the sharp one, others half the bytes. |
+| Photos, illustrations (PNG, JPG) for `public/` or CSS | `optikit img <dir> --avif --retina` | WebP for every browser, AVIF 30–45% lighter for the ones that take it. `--retina` writes two sizes: `@2x` as the file came, `@1x` at half of it. Put both in `srcset` (`… 1x, … 2x`): retina screens get the sharp one, others download half. Drop `--retina` only when the source is narrower than twice the width the page shows it at. |
 | A share image for a page | `optikit og cover.jpg` | 1200×630 is the size link previews expect; another ratio gets cropped by the network. |
 | A logo for the favicon | `optikit favicon logo.svg --out public` | Every size, `.ico`, manifest and the `<link>` snippet. The iOS icon is made opaque, because iOS shows transparency as white. For a logo with no solid plate, pass `--background <hex>` in the brand colour. On a page with audio or video, add `--artwork` for the iOS "Now Playing" card. |
 | SVG from a designer | `optikit svg <dir>` | Smaller files, and scripts and event handlers removed: an inline SVG runs with the page's origin. Pass `--keep-scripts` only for an SVG meant to be interactive. Then run `optikit svg check <dir>`: it fails an `aria` reference that points nowhere and a name without `role="img"`, and lists the SVGs with no name of their own, to be named (`aria-label`) or hidden (`aria-hidden="true"`) where the page uses them. |
@@ -52,6 +52,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | Check | Why |
 | --- | --- |
 | Framework images were left to the framework | a second copy of them only adds bytes |
+| Each photo has `@1x` and `@2x` in its `srcset`, or its source was too small for two | with one size, every ordinary screen downloads the large file |
 | Finished files are in the folder the page serves; sources are not | a source in `public/` ships as it is |
 | A logo without a plate got `--background` for the favicon | iOS fills the transparency with white |
 | Every `✖` and `⚠` line was reported to the person, with the file | a partial success is not a success |
