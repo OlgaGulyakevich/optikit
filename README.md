@@ -39,7 +39,7 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | Complete favicon set | **3 of 3** | 1 of 3 |
 | Video check added to the build | **3 of 3** | 0 of 3 |
 
-<sub>A small test by the author, run on 15 December 2026 with version 0.12.1. A separate script judged the finished files, not optikit. Each side chose its own quality settings.</sub>
+<sub>A small test by the author, run on 15 December 2026 with the skills of plugin 0.12.1. A separate script judged the finished files, not optikit. Each side chose its own quality settings.</sub>
 
 <details>
 <summary><b>Next to your framework</b></summary>
