@@ -26,6 +26,20 @@ Built to automate what I kept doing by hand on my own projects.
 
 You don't need it for images that already go through `next/image` or Astro's `<Image>`.
 
+**The same five client files, the same one-line request, three fresh agents on each side:**
+
+| | With optikit | Without |
+| --- | --- | --- |
+| Checks passed, of 18 | **18, 18, 18** | 15, 17, 16 |
+| Photo at 2400 px, from 1.21 MB | **348 KB** AVIF | 570 to 637 KB WebP |
+| Video at 1080p, from 23.9 MB | **1.59 MB** | 2.44 MB |
+| Inter, from 875 KB | 106 KB | 100 to 115 KB |
+| Play icon, 8.1% off centre | **4.1%** | 8.1%, left as it was |
+| Complete favicon set | **3 of 3** | 1 of 3 |
+| Video check added to the build | **3 of 3** | 0 of 3 |
+
+<sub>A small test by the author, run on 15 December 2026 with version 0.12.1. A separate script judged the finished files, not optikit. Each side chose its own quality settings.</sub>
+
 <details>
 <summary><b>Next to your framework</b></summary>
 
@@ -154,10 +168,6 @@ Put the check into the build:
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
 
 **Real numbers** from the bundled `samples/`: a 2.35 MB `@2x` PNG photo → **83 KB** WebP, **53 KB** AVIF. A 19 MB 4K clip → **0.96 MB**, or **2.9 MB** with `--max 3mb`.
-
-## Does it help?
-
-**One client folder, two agents.** A vertical 4K clip with its index at the end, a phone photo stored on its side, a logo with a script in it, Cyrillic names. With optikit and its skills, the agent passed all 16 checks of the finished files in 3 minutes, without writing code. Without optikit, an equally careful agent spent 5.5 minutes, wrote a 5 KB script with two new dependencies to maintain, and missed 2: the clip stayed above 1080p (1080×2048), and nothing stops a broken clip in the build. One run can't prove it; it is the kind of difference I expect.
 
 ## How it works
 
