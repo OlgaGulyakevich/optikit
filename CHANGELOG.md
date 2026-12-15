@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
+## [0.12.1] - 2026-12-15
+
+### Fixed
+
+- The skill now makes `@1x` and `@2x` the usual result for a photo, and the list to go through before finishing asks for both in `srcset`. An agent made the pair in only 3 of 6 runs: the flag stood in brackets, as an option. In three runs with the new text it made it every time.
+
 ## [0.12.0] - 2026-11-29
 
 ### Added
