@@ -19,4 +19,4 @@ Only the latest release gets fixes.
 
 ## How a release is made
 
-Releases are built and staged by GitHub Actions with npm trusted publishing (OIDC): the repository holds no npm token, and the package carries [provenance](https://docs.npmjs.com/generating-provenance-statements) that ties it to the commit and the workflow run. A release reaches the registry only after the maintainer approves it with two-factor authentication. Release tags are protected from being moved or deleted.
+Releases are built and staged by GitHub Actions with npm trusted publishing (OIDC): the repository holds no npm token, and the package carries [provenance](https://docs.npmjs.com/generating-provenance-statements) that ties it to the commit and the workflow run. The job that may publish installs no dependencies: it takes the files built by a separate job, and every action is pinned by commit. A release reaches the registry only after the maintainer approves it with two-factor authentication. Release tags are protected from being moved or deleted.
