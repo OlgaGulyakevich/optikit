@@ -2,10 +2,6 @@
 
 [![npm](https://img.shields.io/npm/v/@gulyakevich/optikit?logo=npm&color=0A7EA4)](https://www.npmjs.com/package/@gulyakevich/optikit)
 [![CI](https://github.com/OlgaGulyakevich/optikit/actions/workflows/ci.yml/badge.svg)](https://github.com/OlgaGulyakevich/optikit/actions/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/Node-%E2%89%A524-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
-[![License MIT](https://img.shields.io/badge/License-MIT-blue)](#license)
 
 <p align="center">
 <picture>
@@ -16,13 +12,26 @@
 
 **Covers what frameworks leave to you: video, posters, favicons, SVG, fonts, icons. Catches defects before production.** A command-line tool for frontend developers. It runs in your terminal, in CI or through a coding agent, and adds no code to your bundle.
 
-Built to automate what I kept doing by hand on my own projects.
+```text
+$ optikit check public
+
+✖ public/logo.svg: aria-labelledby points to "#t", which is not in the file
+✖ public/logo.svg: it has role="img" but no name: add a <title> or aria-label
+✖ public/video/hero.mp4: index (moov) at 384 KB of 387 KB, so the first play
+  waits for the end of the file. Fix: optikit video faststart
+✖ 3 defect(s) in 2 file(s) checked (faststart 1, svg 2).
+```
+
+It exits with 1, so a build stops here. Built to automate what I kept doing by hand on my own projects.
+
+[Why use it](#why-use-it) · [Quick start](#quick-start) · [What it catches](#what-it-catches) · [Commands](#commands) · [How it works](#how-it-works)
 
 ## Why use it
 
-- **It does what your framework leaves to you.** Next.js and Astro optimize the images in their image component. Video, posters, favicons, SVG, icons and files in `public/` stay yours. One CLI for all of them.
-- **It checks, not only compresses.** `video check` fails the build on a clip that waits for a full download: invisible on your connection, slow on your visitors' phones.
-- **Your coding agent can run it.** Three skills come with it, one job each.
+- **Lighter files.** A 2.35 MB PNG photo becomes 83 KB in WebP and 53 KB in AVIF. A 19 MB 4K clip becomes 0.97 MB, or 2.9 MB with `--max 3mb`.
+- **What your framework leaves to you.** Next.js and Astro optimize the images in their image component. Video, posters, favicons, SVG, icons and files in `public/` stay yours. One CLI for all of them.
+- **Defects stop in the build.** `video check` fails the build on a clip that waits for a full download: invisible on your connection, slow on your visitors' phones.
+- **Ready for a coding agent.** Three skills come with it, one job each.
 
 You don't need it for images that already go through `next/image` or Astro's `<Image>`.
 
@@ -167,8 +176,6 @@ Put the check into the build:
 | `skill` | the instructions for your coding agent |
 
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
-
-**Real numbers** from the bundled `samples/`: a 2.35 MB `@2x` PNG photo → **83 KB** WebP, **53 KB** AVIF. A 19 MB 4K clip → **0.96 MB**, or **2.9 MB** with `--max 3mb`.
 
 ## How it works
 
