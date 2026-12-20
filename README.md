@@ -169,7 +169,7 @@ Put the check into the build:
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
 | `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
-| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `@font-face` rules written for you |
+| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `--pin` fixes the axes you don't use, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
 | `check` | one pass over the folder your site serves: every defect above, exit 1 if any; `--json` for scripts and agents |

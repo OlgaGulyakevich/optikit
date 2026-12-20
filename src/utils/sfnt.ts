@@ -1,3 +1,5 @@
+import type { FontAxis } from './font-axes.js';
+
 /** What a font says about itself, for the `@font-face` rule and the licence warning. */
 export type FontInfo = {
   family: string;
@@ -6,6 +8,8 @@ export type FontInfo = {
   italic: boolean;
   /** `restricted`: the OS/2 fsType says the font may not be embedded. */
   embedding: 'allowed' | 'restricted';
+  /** The axes of a variable font; none for a static one. */
+  axes: FontAxis[];
 };
 
 /** SFNT versions: TrueType outlines, the Apple `true` tag, and CFF (`OTTO`). */
@@ -64,19 +68,20 @@ const nameOf = (table: DataView | undefined, id: number): string | undefined => 
   return (found.find((f) => f.platform === 3) ?? found[0])?.text.replace(CONTROL, '').trim() || undefined;
 };
 
-/** The wght axis of a variable font as [min, max], or nothing. */
-const weightAxisOf = (fvar: DataView | undefined): [number, number] | undefined => {
-  if (!fvar || fvar.byteLength < 16) return undefined;
+/** The axes of a variable font, as its `fvar` table lists them. */
+const axesOf = (fvar: DataView | undefined): FontAxis[] => {
+  if (!fvar || fvar.byteLength < 16) return [];
   const axesOffset = fvar.getUint16(4);
   const axisCount = fvar.getUint16(8);
   const axisSize = fvar.getUint16(10);
+  const axes: FontAxis[] = [];
   for (let i = 0; i < axisCount; i += 1) {
     const at = axesOffset + i * axisSize;
     if (at + 16 > fvar.byteLength) break;
-    if (tagAt(fvar, at) !== 'wght') continue;
-    return [Math.round(fvar.getInt32(at + 4) / 65536), Math.round(fvar.getInt32(at + 12) / 65536)];
+    const fixed = (offset: number) => fvar.getInt32(at + offset) / 65536; // 16.16 fixed point
+    axes.push({ tag: tagAt(fvar, at), min: fixed(4), default: fixed(8), max: fixed(12) });
   }
-  return undefined;
+  return axes;
 };
 
 /**
@@ -95,6 +100,8 @@ export const readFontInfo = (font: Uint8Array): FontInfo => {
   const tables = tablesOf(font);
   const os2 = tables.get('OS/2');
   const name = tables.get('name');
+  const axes = axesOf(tables.get('fvar'));
+  const wght = axes.find(({ tag }) => tag === 'wght');
   const hasOs2 = os2 !== undefined && os2.byteLength >= 64;
 
   const fsType = hasOs2 ? os2.getUint16(8) : 0;
@@ -102,8 +109,9 @@ export const readFontInfo = (font: Uint8Array): FontInfo => {
 
   return {
     family: nameOf(name, 16) ?? nameOf(name, 1) ?? 'font',
-    weight: weightAxisOf(tables.get('fvar')) ?? (hasOs2 ? os2.getUint16(4) : 400),
+    weight: wght ? [Math.round(wght.min), Math.round(wght.max)] : hasOs2 ? os2.getUint16(4) : 400,
     italic: hasOs2 ? (os2.getUint16(62) & 1) === 1 : false,
     embedding: restricted ? 'restricted' : 'allowed',
+    axes,
   };
 };

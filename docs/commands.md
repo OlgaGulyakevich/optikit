@@ -186,11 +186,13 @@ video.addEventListener('play', () => {
 ```bash
 optikit font ./fonts/brand --out public/fonts                          # every glyph, as woff2
 optikit font ./fonts/brand --subset latin,cyrillic --out public/fonts  # only those characters
+optikit font Brand.ttf --subset latin --pin ROND=100,opsz=14           # two axes fixed at one value
 ```
 
 - For the font file a client or a designer sends (TTF, OTF, WOFF). A font from Google Fonts or Fontsource already comes as woff2 cut by script: leave it.
 - Measured on Inter (variable, 875 KB TTF): 339 KB as woff2 with every glyph, 123 KB with `--subset latin,cyrillic`. Manrope: 167 KB → 52 KB → 33 KB.
 - Subsets: `latin`, `latin-ext`, `cyrillic`, `cyrillic-ext`, `greek`, after the ones Google Fonts serves. Several go into one file. A variable font keeps its axes; its OpenType features (`calt`, `case`, stylistic sets) are kept.
+- **Axes of a variable font.** Every axis the file can move along costs weight, used or not. When two or more are left and the result is over 100 KB, the output says what each one costs, the heaviest first. `--pin ROND=100,opsz=14` fixes an axis at one value and leaves the others variable. Measured on a client's font with three axes, `--subset latin`: 427 KB with all of them, 72 KB with two fixed. It is never done by default, because it changes how the letters look: fix an axis only when the design keeps it at one value. A value outside the axis, or an axis the font lacks, fails that font and names what it has. With `wght` fixed, `fonts.css` gets that one weight.
 - Writes `fonts.css` next to the fonts: one `@font-face` per file, with the family, weight (a range for a variable font) and style read from the font itself, `font-display: swap`, and the `unicode-range` of the subset. A later run into the same `--out` keeps the rules already there and replaces only those of the fonts it writes again, so fonts can arrive one at a time. A `fonts.css` that optikit did not write is left alone: the run stops before converting anything.
 - The font's copyright and licence text (`name` 0, 13, 14) are kept: the subsetter drops them by default.
 - ⚠ when the font marks itself as not embeddable (OS/2 `fsType`). optikit cannot read a licence; it says what the file says, and the font is still written.

@@ -1,1 +1,3 @@
 `Roboto-400.ttf`: a 3 KB subset of Roboto Regular, copied from the test data of [fontverter](https://github.com/papandreou/fontverter) 2.1.0. Roboto is by Christian Robertson for Google, licensed under the Apache License 2.0. Used only by the tests of `font`; not part of the published package.
+
+`Inter-axes.ttf`: the letters "A", "a" and "b" of [Inter](https://github.com/rsms/inter) with both of its axes (optical size and weight), cut on 20.12.2026 from the file in [google/fonts](https://github.com/google/fonts/tree/main/ofl/inter). Copyright 2020 The Inter Project Authors, licensed under the SIL Open Font License 1.1. Used only by the tests of `font`; not part of the published package.

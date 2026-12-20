@@ -7,8 +7,9 @@ import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
 import { collectInputs, fileExists, prepareOutput, keepSmaller } from '../../core/file.service.js';
-import { fontInfoOf, type FontJob } from '../../tools/font.tool.js';
+import { axisSavings, fontInfoOf, type FontJob } from '../../tools/font.tool.js';
 import { describeShrink } from '../../utils/file-size.js';
+import { axesNote, checkPins } from '../../utils/font-axes.js';
 import { fontFaceCss, mergeFontCss, type FontFace } from '../../utils/font-face.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { SUBSET_NAMES, subsetText, unicodeRange } from '../../utils/unicode-subsets.js';
@@ -21,6 +22,9 @@ const FONT = /\.(ttf|otf|woff2?)$/i;
 /** The CSS written next to the fonts. */
 const CSS_FILE = 'fonts.css';
 
+/** Below this a font is light enough: not worth a pass per axis to say where its weight sits. */
+const AXES_WORTH_NAMING = 100_000;
+
 /** `font` — TTF/OTF/WOFF → woff2, optionally cut to character subsets, with `@font-face` rules. */
 export const fontCommand: CliCommand = {
   name: 'font',
@@ -31,6 +35,7 @@ export const fontCommand: CliCommand = {
       .description('Fonts (TTF, OTF, WOFF) → woff2, optionally cut to the characters you use, with @font-face rules.')
       .option('-o, --out <dir>', 'output directory (default: optimized)')
       .option('--subset <list>', `keep only these characters: ${SUBSET_NAMES.join(', ')} (comma-separated)`)
+      .option('--pin <axes>', 'fix axes of a variable font at one value, e.g. ROND=100,opsz=14')
       .option(...WEB_NAMES_OPTION)
       .action(async (input: string[], options: Record<string, unknown>) => {
         await fontCommand.run({ input, ...options });
@@ -66,22 +71,36 @@ export const fontCommand: CliCommand = {
       await prepareOutput(output, config.out, input);
 
       const info = await fontInfoOf(await readFile(input));
-      const job: FontJob = { input, output, ...(text === undefined ? {} : { text }) };
-      await tool.run(job);
+      const variable = info.axes.length > 0;
+      const pins = variable ? config.pin : undefined;
+      if (pins !== undefined) checkPins(pins, info.axes);
+      const job: FontJob = {
+        input,
+        output,
+        ...(text === undefined ? {} : { text }),
+        ...(pins === undefined ? {} : { pins }),
+      };
+      const { preserveOutput } = await tool.run(job);
 
       // woff2 → woff2 with every glyph is a re-encode of the same thing: never hand back a bigger file.
-      const keptOriginal = text === undefined && extname(input).toLowerCase() === '.woff2' && (await keepSmaller(input, output));
+      const isReEncode = text === undefined && extname(input).toLowerCase() === '.woff2' && !preserveOutput;
+      const keptOriginal = isReEncode && (await keepSmaller(input, output));
       const [before, after] = await Promise.all([stat(input), stat(output)]);
       logger.success(
         keptOriginal ? `${output} (kept original, it is smaller)` : `${output} (${describeShrink(before.size, after.size)})`,
       );
+      if (config.pin !== undefined && !variable) logger.warn(`${input}: not a variable font, so --pin changes nothing in it.`);
+      const freeAxes = info.axes.filter(({ tag }) => pins?.[tag] === undefined);
+      if (freeAxes.length > 1 && after.size > AXES_WORTH_NAMING) {
+        logger.info(`  ${axesNote(freeAxes, await axisSavings(job, freeAxes, after.size))}`);
+      }
       if (info.embedding === 'restricted') {
         logger.warn(`${input}: the font marks itself as not embeddable (OS/2 fsType). Check that its licence allows web use before it ships.`);
       }
 
       faces.push({
         family: info.family,
-        weight: info.weight,
+        weight: pins?.['wght'] ?? info.weight,
         italic: info.italic,
         url: relative(config.out, output).split(sep).join('/'),
         ...(range === undefined ? {} : { unicodeRange: range }),

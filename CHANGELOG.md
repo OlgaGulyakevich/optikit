@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - `img --max <px>`: the longest side of the result, so a 6720 px camera photo does not ship at 6720 px. A smaller image is not enlarged. With `--retina` it is the size of `@2x`.
 - `img --widths 800,1600,2400`: a file per width, and the `srcset` ready to paste for each format. On a phone 390 px wide with a 3x screen, Chrome took 67 KB of AVIF instead of the 330 KB of `@2x`.
+- `font --pin ROND=100,opsz=14`: fixes axes of a variable font at one value. When two or more axes are left and the file is over 100 KB, the output now says what each axis weighs. A client's font with three axes went from 427 KB to 72 KB with two of them fixed.
 
 ### Fixed
 

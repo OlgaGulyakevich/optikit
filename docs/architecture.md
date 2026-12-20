@@ -66,6 +66,7 @@ optikit/
 │       ├── calc-bitrate.ts         #   size + duration → bitrate
 │       ├── naming.ts               #   @1x / @2x suffixes, output paths
 │       ├── image-size.ts           #   caps, width ladders, srcset
+│       ├── font-axes.ts            #   variable font axes: reading --pin, what each axis weighs
 │       ├── parse-size.ts           #   "200mb" → bytes
 │       ├── mp4-atoms.ts            #   top-level atom walk + faststart verdict
 │       ├── optical-center.ts       #   centre of mass, ink bounds, fix plan (translate / grow viewBox), verify, mark

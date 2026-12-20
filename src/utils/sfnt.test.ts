@@ -79,7 +79,7 @@ const fvar = (axis: { tag: string; min: number; def: number; max: number }): Tab
 describe('readFontInfo', () => {
   it('reads the family, the weight and the style of a static font', () => {
     const font = sfnt([os2({ weight: 700, fsType: 0, italic: true }), name([{ id: 1, text: 'Brand Sans' }])]);
-    expect(readFontInfo(font)).toEqual({ family: 'Brand Sans', weight: 700, italic: true, embedding: 'allowed' });
+    expect(readFontInfo(font)).toEqual({ family: 'Brand Sans', weight: 700, italic: true, embedding: 'allowed', axes: [] });
   });
 
   it('prefers the typographic family (name 16) over the legacy one (name 1)', () => {
@@ -100,6 +100,7 @@ describe('readFontInfo', () => {
       fvar({ tag: 'wght', min: 100, def: 400, max: 900 }),
     ]);
     expect(readFontInfo(font).weight).toEqual([100, 900]);
+    expect(readFontInfo(font).axes).toEqual([{ tag: 'wght', min: 100, default: 400, max: 900 }]);
   });
 
   // fsType bit 1: "Restricted License embedding", the font may not be embedded at all.
@@ -125,7 +126,7 @@ describe('readFontInfo', () => {
   });
 
   it('falls back to "font" and 400 when the tables are missing', () => {
-    expect(readFontInfo(sfnt([]))).toEqual({ family: 'font', weight: 400, italic: false, embedding: 'allowed' });
+    expect(readFontInfo(sfnt([]))).toEqual({ family: 'font', weight: 400, italic: false, embedding: 'allowed', axes: [] });
   });
 
   it('throws on a file that is not SFNT, naming what it is', () => {
