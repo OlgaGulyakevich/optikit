@@ -23,7 +23,9 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 
 | What came in | Command | Why this way |
 | --- | --- | --- |
-| Photos, illustrations (PNG, JPG) for `public/` or CSS | `optikit img <dir> --avif --retina` | WebP for every browser, AVIF 30–45% lighter for the ones that take it. `--retina` writes two sizes: `@2x` as the file came, `@1x` at half of it. Put both in `srcset` (`… 1x, … 2x`): retina screens get the sharp one, others download half. Drop `--retina` only when the source is narrower than twice the width the page shows it at. |
+| Photos whose width follows the screen: a hero, a photo in an article, a gallery (PNG, JPG in `public/`) | `optikit img <dir> --widths 800,1600,2400 --avif` | A file per width in WebP and AVIF, and a ready `srcset` in the output. Add `sizes` yourself, from the page's CSS (`100vw`, `(min-width: 60rem) 50vw, 100vw`): without it the browser assumes the full width of the screen. A phone then takes the 800 or 1600 px file, about a fifth of the bytes of `@2x`. |
+| Pictures with one size on every screen: an avatar, a logo, a thumbnail, a CSS background | `optikit img <dir> --avif --retina` | Two sizes: `@2x` as the file came, `@1x` at half of it. Put both in `srcset` (`… 1x, … 2x`): retina screens get the sharp one, others download half. Drop `--retina` only when the source is narrower than twice the width the page shows it at. A source far larger than that: add `--max <px>`, twice the width on the page. |
+| Camera photos that only need a light master, with no page yet | `optikit img <dir> --max 2400` | The longest side comes down to 2400 px; a smaller photo is not enlarged. |
 | A share image for a page | `optikit og cover.jpg` | 1200×630 is the size link previews expect; another ratio gets cropped by the network. |
 | A logo for the favicon | `optikit favicon logo.svg --out public` | Every size, `.ico`, manifest and the `<link>` snippet. The iOS icon is made opaque, because iOS shows transparency as white. For a logo with no solid plate, pass `--background <hex>` in the brand colour. On a page with audio or video, add `--artwork` for the iOS "Now Playing" card. |
 | SVG from a designer | `optikit svg <dir>` | Smaller files, and scripts and event handlers removed: an inline SVG runs with the page's origin. Pass `--keep-scripts` only for an SVG meant to be interactive. Then run `optikit svg check <dir>`: it fails an `aria` reference that points nowhere and a name without `role="img"`, and lists the SVGs with no name of their own, to be named (`aria-label`) or hidden (`aria-hidden="true"`) where the page uses them. |
@@ -44,7 +46,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 ## 4. What it does not do
 
 - It writes files; the markup is yours. Put `<source type="image/avif">` first in a `<picture>`, then WebP, then the original, with `width` and `height` on the `<img>`.
-- It makes `@1x` and `@2x`, not a ladder of widths for `srcset`. For many widths, the framework's image component or a CDN does it.
+- It prints `srcset`, not `sizes`: how wide the page shows the image is in your CSS.
 - No JPEG XL. An animated GIF belongs in a `<video>`: the optikit-video skill turns it into mp4.
 
 ## Before you finish
@@ -52,7 +54,7 @@ This skill is for what the framework leaves to you: images in `public/` and CSS 
 | Check | Why |
 | --- | --- |
 | Framework images were left to the framework | a second copy of them only adds bytes |
-| Each photo has `@1x` and `@2x` in its `srcset`, or its source was too small for two | with one size, every ordinary screen downloads the large file |
+| Each photo has several files in its `srcset`: widths with `sizes`, or `@1x` and `@2x` for one fixed size | with one file, a phone downloads what a large screen needs |
 | Finished files are in the folder the page serves; sources are not | a source in `public/` ships as it is |
 | A logo without a plate got `--background` for the favicon | iOS fills the transparency with white |
 | Every `✖` and `⚠` line was reported to the person, with the file | a partial success is not a success |

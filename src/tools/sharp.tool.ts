@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import type { Tool, ToolResult } from '../core/tool.js';
 import type { Ceiling } from './ffmpeg.tool.js';
+import { targetSize, type Size } from '../utils/image-size.js';
 import { aspectRatioOf, placeholderWidthFor, type Placeholder } from '../utils/placeholder.js';
 
 /** Output formats the sharp engine can produce in optikit. */
@@ -12,7 +13,8 @@ export type ResizeFit = 'cover' | 'contain' | 'fill' | 'inside' | 'outside';
 
 /**
  * One sharp operation: read `input`, optionally resize, encode to `format` at
- * `quality`, write to `output`. `scale` and `resize` are mutually exclusive.
+ * `quality`, write to `output`. `resize` gives the size outright; `maxSide` and `scale`
+ * work from the source's own size and combine (the cap first).
  */
 export interface SharpJob {
   input: string;
@@ -24,6 +26,8 @@ export interface SharpJob {
   effort?: number;
   /** Downscale factor, e.g. 0.5 for @2x → @1x. Omit (or 1) to keep original size. */
   scale?: number;
+  /** Longest side allowed, in pixels. A smaller source is not enlarged. */
+  maxSide?: number;
   /** Absolute target box, e.g. og 1200×630 with `fit: 'cover'`. */
   resize?: { width: number; height: number; fit?: ResizeFit };
   /** Trim transparent padding at this threshold (higher = more aggressive). */
@@ -54,11 +58,14 @@ export class SharpTool implements Tool<SharpJob> {
       pipeline.trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: job.trim });
     }
 
+    let resized = job.resize !== undefined;
     if (job.resize) {
       pipeline.resize(job.resize.width, job.resize.height, { fit: job.resize.fit });
-    } else if (job.scale && job.scale !== 1) {
-      const { autoOrient } = await pipeline.metadata();
-      pipeline.resize(Math.round(autoOrient.width * job.scale));
+    } else if (job.maxSide !== undefined || job.scale !== undefined) {
+      const { autoOrient: source } = await pipeline.metadata();
+      const size = targetSize(source, job);
+      resized = size.width !== source.width || size.height !== source.height;
+      if (resized) pipeline.resize({ ...size, fit: 'fill' });
     }
 
     if (job.background !== undefined) {
@@ -72,9 +79,16 @@ export class SharpTool implements Tool<SharpJob> {
       })
       .toFile(job.output);
 
-    return { outputs: [job.output] };
+    // An image made smaller on purpose must not be swapped for the original, however light that is.
+    return { outputs: [job.output], preserveOutput: resized };
   }
 }
+
+/** Width and height of an image as a person sees it, after the EXIF turn. */
+export const imageSize = async (input: string): Promise<Size> => {
+  const { autoOrient } = await (await open(input)).metadata();
+  return { width: autoOrient.width, height: autoOrient.height };
+};
 
 /**
  * Rasterize SVG text and return only its alpha plane (one byte per pixel).

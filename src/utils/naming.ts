@@ -1,6 +1,7 @@
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { SharpFormat, SharpJob } from '../tools/sharp.tool.js';
 import { avifQualityFor } from './avif-quality.js';
+import { targetSize, widthLadder, type Size } from './image-size.js';
 
 /** Where and how image jobs are produced. */
 export interface ImageNamingOptions {
@@ -16,6 +17,8 @@ export interface ImageNamingOptions {
   fast?: boolean;
   /** Treat plain (suffix-less) inputs as @2x and emit the full retina pack. */
   retina?: boolean;
+  /** Longest side of the largest output, in pixels. Never enlarges. */
+  maxSide?: number;
 }
 
 const RASTER = /\.(png|jpe?g)$/i;
@@ -51,7 +54,8 @@ const makeJob = (
     format === 'avif'
       ? { quality: avifQualityFor(opts.quality), effort: opts.fast ? AVIF_EFFORT_FAST : AVIF_EFFORT }
       : { quality: opts.quality };
-  const base = { input, output: outPath(input, fileName, opts), format, ...encoding };
+  const cap = opts.maxSide === undefined ? {} : { maxSide: opts.maxSide };
+  const base = { input, output: outPath(input, fileName, opts), format, ...encoding, ...cap };
   return scale === undefined ? base : { ...base, scale };
 };
 
@@ -129,6 +133,30 @@ export const buildImageJobs = (
   }
 
   return jobs;
+};
+
+/**
+ * Plan one photo at several widths: `photo-800.webp`, `photo-1600.webp`, and AVIF beside each when
+ * `opts.avif`. Never enlarges (see `widthLadder`). A density suffix leaves the name, because the
+ * width now says what the file is.
+ *
+ * @param source - the photo's own size, read by the caller
+ */
+export const buildWidthJobs = (
+  input: string,
+  source: Size,
+  widths: readonly number[],
+  opts: ImageNamingOptions,
+): (SharpJob & { resize: Size })[] => {
+  const core = basename(input, extname(input)).replace(/@[12]x$/, '');
+  const formats: SharpFormat[] = opts.avif ? ['webp', 'avif'] : ['webp'];
+
+  return widthLadder(widths, source.width).flatMap((width) =>
+    formats.map((format) => ({
+      ...makeJob(input, `${core}-${width}.${format}`, format, opts),
+      resize: { width, height: targetSize(source, { scale: width / source.width }).height },
+    })),
+  );
 };
 
 /** Options for og jobs — a subset of the image options (no retina/avif). */

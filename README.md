@@ -56,7 +56,7 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | Task | Next.js / Astro | optikit |
 | --- | --- | --- |
 | Images through the image component: WebP, AVIF, sizes, `srcset` | yes | `img` can, but you don't need it here |
-| Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, `@1x/@2x` |
+| Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, several widths or `@1x/@2x`, a cap on the size |
 | Loading placeholder | Next: a tiny blur for static imports | `placeholder`: an eighth-size image you can still recognise, for any image or video poster |
 | OG image from a photo | Next draws one from JSX code | `og`: crops the photo to 1200×630 |
 | Favicon set | you supply each file, the framework adds the `<link>` tags | `favicon`: every size, `.ico`, manifest and an opaque iOS icon from one SVG |
@@ -159,7 +159,7 @@ Put the check into the build:
 
 | Command | What it does |
 | --- | --- |
-| `img` | PNG and JPG → WebP and AVIF, `@1x` and `@2x` |
+| `img` | PNG and JPG → WebP and AVIF; `--widths` with a ready `srcset`, `@1x` and `@2x`, or `--max` for the longest side |
 | `og` | a 1200×630 share image from a photo |
 | `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget |
 | `video faststart` | moves the index to the front, no re-encode |

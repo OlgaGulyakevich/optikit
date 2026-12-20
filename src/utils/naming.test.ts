@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dirname, relative } from 'node:path';
-import { buildImageJobs, buildOgJobs, commonBaseDir, toPosixPath } from './naming.js';
+import { buildImageJobs, buildOgJobs, buildWidthJobs, commonBaseDir, toPosixPath } from './naming.js';
 
 const opts = { inputBase: 'assets', outDir: 'optimized', quality: 80 };
 
@@ -66,6 +66,31 @@ describe('buildImageJobs', () => {
       'optimized/photo@1x.webp',
       'optimized/photo@2x.webp',
     ]);
+  });
+});
+
+describe('buildWidthJobs', () => {
+  const source = { width: 3000, height: 2000 };
+
+  it('plans one file per width, WebP and AVIF, with the height worked out', () => {
+    const jobs = buildWidthJobs('assets/trip/lake.jpg', source, [800, 1600], { ...opts, avif: true });
+
+    expect(jobs.map(({ output, resize }) => [output, resize])).toEqual([
+      ['optimized/trip/lake-800.webp', { width: 800, height: 533 }],
+      ['optimized/trip/lake-800.avif', { width: 800, height: 533 }],
+      ['optimized/trip/lake-1600.webp', { width: 1600, height: 1067 }],
+      ['optimized/trip/lake-1600.avif', { width: 1600, height: 1067 }],
+    ]);
+  });
+
+  it('stops at the source width', () => {
+    const jobs = buildWidthJobs('assets/lake.jpg', source, [1600, 4000], opts);
+
+    expect(jobs.map(({ output }) => output)).toEqual(['optimized/lake-1600.webp', 'optimized/lake-3000.webp']);
+  });
+
+  it('drops the @2x of the source: the width says what the file is', () => {
+    expect(buildWidthJobs('assets/hero@2x.png', source, [800], opts)[0]?.output).toBe('optimized/hero-800.webp');
   });
 });
 

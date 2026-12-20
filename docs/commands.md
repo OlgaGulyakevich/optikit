@@ -10,6 +10,8 @@ All commands take **one or more inputs** (files, directories or globs; an unquot
 optikit img ./assets --out ./public/img
 optikit img hero@2x.png --avif        # also emit AVIF variants
 optikit img photo.png --retina        # treat a plain image as @2x
+optikit img ./camera --max 2400       # longest side at most 2400 px
+optikit img hero.jpg --widths 800,1600,2400 --avif   # a file per width, and the srcset
 ```
 
 - Default output: **WebP** (quality 85); `--avif` adds AVIF alongside.
@@ -17,9 +19,12 @@ optikit img photo.png --retina        # treat a plain image as @2x
   - `*@2x.{png,jpg}` → 4-variant pack: `@1x` + `@2x` in the original format **and** WebP.
   - `*@1x.*` without a `@2x` sibling, or a plain file → WebP only.
   - `--retina` treats a plain image as `@2x` (downscale only, never upscaled).
+- **`--max <px>` caps the longest side**, so a 6720 px camera photo does not ship at 6720 px. A smaller image is not enlarged. With `--retina` it is the size of `@2x`, and `@1x` is half of it.
+- **`--widths <list>` writes a file per width** (`hero-800.webp`, `hero-1600.webp`) and prints the `srcset` for each format. Widths above the source are not made by enlarging: the source width takes their place. It does not go together with `--retina` or `--max`, which set the size another way.
+- **Which of the two:** a picture whose width follows the screen (a hero, a photo in an article) wants `--widths`; one that has the same size everywhere (an avatar, a logo) wants `--retina`. With `1x, 2x` the browser looks only at how sharp the screen is, so every phone takes the large file. Measured on one photo shown across a 390 px phone with a 3x screen: 330 KB of AVIF with `@1x/@2x`, 67 KB with `--widths 800,1600,2400` (Chrome 159; Safari 26.6 chooses the same way).
 - **`--quality` means one look across formats.** WebP and AVIF only share their numbers: at 85, AVIF came out up to 2.7x heavier than WebP on the samples. So the number is translated: 85 becomes AVIF quality 55, which looks the same and is about 30–45% lighter than the WebP next to it. The table comes from an SSIM match on sample photos, checked by eye.
 - **AVIF effort is 6 of 9**, the knee of the curve: 2–3% lighter on photos than sharp's default 4, while 7 and 9 add almost nothing for far more time. `--fast` keeps 4, for about half the run time.
-- Flags: `--out <dir>`, `--quality <1–100>`, `--avif`, `--fast`, `--retina`.
+- Flags: `--out <dir>`, `--quality <1–100>`, `--avif`, `--fast`, `--retina`, `--max <px>`, `--widths <list>`.
 
 ## `og`: Open Graph preview image
 
@@ -322,7 +327,7 @@ Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Cze
 ## What it doesn't do
 
 - It does not replace the framework's image component. Images that go through `next/image` or Astro's `<Image>` already get WebP, AVIF and `srcset`.
-- It writes files; the markup is yours. It makes `@1x` and `@2x`, not a ladder of widths for `srcset`.
+- It writes files; the markup is yours. `img --widths` prints the `srcset`, and `sizes` is yours to add, because it depends on the page's CSS.
 - No JPEG XL: it would need an external encoder, and wins only for old JPEGs without an original.
 - Video needs ffmpeg on the machine; images, SVG, favicons and `video check` do not.
 

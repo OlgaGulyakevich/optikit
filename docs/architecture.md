@@ -65,6 +65,7 @@ optikit/
 │       ├── avif-quality.ts         #   WebP quality → the AVIF quality that looks the same
 │       ├── calc-bitrate.ts         #   size + duration → bitrate
 │       ├── naming.ts               #   @1x / @2x suffixes, output paths
+│       ├── image-size.ts           #   caps, width ladders, srcset
 │       ├── parse-size.ts           #   "200mb" → bytes
 │       ├── mp4-atoms.ts            #   top-level atom walk + faststart verdict
 │       ├── optical-center.ts       #   centre of mass, ink bounds, fix plan (translate / grow viewBox), verify, mark
