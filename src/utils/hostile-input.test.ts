@@ -42,8 +42,8 @@ describe('a file made to hang the tool', () => {
     expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
   });
 
-  it('a url( followed by thousands of spaces', () => {
-    expect(timed(() => drawingWarnings(`<svg ${NS}><style>.a{fill:url(${' '.repeat(300_000)}#a)}</style></svg>`))).toBeLessThan(LIMIT_MS);
+  it.each(['#a', 'x', '"x'])('a url( followed by thousands of spaces and %s', (end) => {
+    expect(timed(() => drawingWarnings(`<svg ${NS}><style>.a{fill:url(${' '.repeat(300_000)}${end})}</style></svg>`))).toBeLessThan(LIMIT_MS);
   });
 
   it('one id thousands of times, pointing at a large group', () => {
