@@ -128,6 +128,23 @@ describe('img sizes', () => {
     await expect(readdir(out)).rejects.toThrow();
   });
 
+  it('--widths sees two names become one under --web-names', async () => {
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await photo('Фото.png', 400, 300);
+    await photo('foto@2x.png', 800, 600);
+
+    await expect(run({ widths: '200', webNames: true })).rejects.toThrow('the same names');
+  });
+
+  // lake.jpg can be another picture, and larger: only the extension makes hero.png and hero@2x.png a pair.
+  it('--widths does not take a @2x of another format for the larger copy', async () => {
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await photo('lake.jpg', 800, 600);
+    await photo('lake@2x.png', 400, 300);
+
+    await expect(run({ widths: '200' })).rejects.toThrow('the same names');
+  });
+
   it('names a broken photo once and still writes the others', async () => {
     vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);

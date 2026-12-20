@@ -16,16 +16,17 @@ import { calcVideoBitrate } from '../../utils/calc-bitrate.js';
 import { resolveVideoConfig, type ResolvedVideo } from './resolve-preset.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { compressSchema } from './video.schema.js';
-import { collectVideos, transcodeVideos } from './transcode.js';
+import { collectVideos, splitAv1Copies, transcodeVideos } from './transcode.js';
 
 /** Default web ceiling when neither a preset nor --max-width is given (1080p). */
 const WEB_MAX_SIDE = 1920;
 
 /**
  * Write an AV1 copy beside a finished H.264 file and print the `<source>` pair. It is encoded under
- * a name of its own and takes the final one only when it is whole and lighter, so a failed run
- * leaves no broken file and does not touch the copy of an earlier run. No lighter: it would only
- * add a second download to look after, so neither this copy nor an earlier one stays.
+ * a name of its own and takes the final one only when it is whole and lighter: a failed run leaves
+ * no broken file, and a copy that is no lighter would only add a second download to look after.
+ * The copy of an earlier run goes first. The H.264 file beside it is new by now, and a page that
+ * lists AV1 first would go on showing the earlier clip.
  */
 const addAv1 = async (
   { input, output, size }: { input: string; output: string; size: number },
@@ -36,6 +37,7 @@ const addAv1 = async (
   const partial = av1.replace(/\.mp4$/, '.partial.mp4');
   await prepareOutput(av1, outDir, input);
   await prepareOutput(partial, outDir, input);
+  await deleteFileIfExists(av1);
   try {
     await createTool('ffmpeg').run({
       input,
@@ -47,7 +49,6 @@ const addAv1 = async (
     });
     const av1Size = (await stat(partial)).size;
     if (av1Size >= size) {
-      await deleteFileIfExists(av1);
       logger.info(`  AV1 came out no lighter (${formatBytes(av1Size)}), so the H.264 file stays alone.`);
       return;
     }
@@ -65,7 +66,9 @@ export const runCompress = async (raw: unknown): Promise<void> => {
   const config = compressSchema.parse(raw); // runtime boundary: unknown → CompressConfig
   const resolved = resolveVideoConfig(config, { crf: 28, maxSide: WEB_MAX_SIDE });
 
-  const files = await collectVideos(config.input, config.out);
+  const found = await collectVideos(config.input, config.out);
+  // With --av1 even a copy named by `*.mp4` stays out: its place is taken by the copy made now.
+  const files = config.av1 ? splitAv1Copies(found).clips : found;
   if (files.length === 0) {
     logger.warn(`No videos found for "${describeInput(config.input)}".`);
     return;

@@ -25,8 +25,8 @@ export const parsePins = (text: string): AxisPins | undefined => {
 
 /** Whether the letters come out slanted: a fixed `ital` or `slnt` axis decides, else the font itself. */
 export const isItalic = (font: { italic: boolean }, pins: AxisPins | undefined): boolean => {
-  const slant = pins?.['ital'] ?? pins?.['slnt'];
-  return slant === undefined ? font.italic : slant !== 0;
+  const fixed = [pins?.['ital'], pins?.['slnt']].filter((value) => value !== undefined);
+  return fixed.length === 0 ? font.italic : fixed.some((value) => value !== 0);
 };
 
 /**

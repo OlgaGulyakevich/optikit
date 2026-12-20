@@ -1,4 +1,4 @@
-import { extname, relative } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
 import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
@@ -8,7 +8,7 @@ import { logger } from '../../core/logger.js';
 import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { imageSize, type SharpFormat, type SharpJob } from '../../tools/sharp.tool.js';
 import { srcsetOf } from '../../utils/image-size.js';
-import { buildImageJobs, buildWidthJobs, commonBaseDir, pickForWidths, toPosixPath } from '../../utils/naming.js';
+import { buildImageJobs, buildWidthJobs, commonBaseDir, pickForWidths, toPosixPath, widthStem } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { imgSchema } from './img.schema.js';
 
@@ -71,9 +71,12 @@ export const imgCommand: CliCommand = {
       return output;
     };
 
+    const nameOf = (input: string) =>
+      outputPath(config.out, join(config.out, relative(base, dirname(input)), `${widthStem(input)}.webp`), config.webNames);
+
     // By source, not by job: a broken image should be reported once, not once per variant.
     const all = [...new Set(planned.map((job) => job.input))];
-    const { sources, skipped } = config.widths === undefined ? { sources: all, skipped: [] } : pickForWidths(all);
+    const { sources, skipped } = config.widths === undefined ? { sources: all, skipped: [] } : pickForWidths(all, nameOf);
     skipped.forEach(({ file, larger }) => logger.info(`${file}: skipped, ${larger} is the larger copy of the same picture.`));
     const failed = await runBatch(sources, (source) => source, async (source) => {
       if (config.widths === undefined) {

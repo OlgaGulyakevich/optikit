@@ -14,11 +14,14 @@ import { ogSchema } from './og.schema.js';
 
 const SVG = /\.svg$/i;
 
+/** An input that asks for SVGs by its ending: `cover.svg`, `*.svg`, `*.{svg,png}`. A folder named `svg-icons` does not. */
+const ASKS_FOR_SVG = /\.(?:svg|\{(?:[^{}/]*,)?svg(?:,[^{}/]*)?\})$/i;
+
 /** Share of the picture a crop may cut before the person hears about it. */
 const CROP_WORTH_NAMING = 0.01;
 
 /**
- * Photos from anywhere, an SVG only when it is named: as a file, or by a pattern that says svg. A
+ * Photos from anywhere, an SVG only when it is named: as a file, or by a pattern that ends in svg. A
  * folder of photos usually holds icons too, and no one wants a preview of each.
  */
 const collectCovers = async (inputs: readonly string[], outDir: string): Promise<string[]> => {
@@ -26,7 +29,7 @@ const collectCovers = async (inputs: readonly string[], outDir: string): Promise
     inputs.map(async (input) => {
       const files = await collectInputs(input, outDir);
       const folder = (await stat(input).catch(() => undefined))?.isDirectory() === true;
-      return !folder && /svg/i.test(input) ? files : files.filter((file) => !SVG.test(file));
+      return !folder && ASKS_FOR_SVG.test(input) ? files : files.filter((file) => !SVG.test(file));
     }),
   );
   return [...new Set(found.flat())].sort();

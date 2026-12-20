@@ -90,6 +90,13 @@ describe('og', () => {
     expect(await readdir(out)).toEqual(['cover-og.png']);
   });
 
+  it('leaves the icons of a folder called svg-icons alone', async () => {
+    await mkdir(join(dir, 'svg-icons'));
+    await writeFile(join(dir, 'svg-icons', 'icon.svg'), svg(PLATE));
+    await ogCommand.run({ input: `${dir}/svg-icons/*`, out });
+    await expect(readdir(out)).rejects.toThrow();
+  });
+
   it('--size gives another size, such as the one GitHub wants', async () => {
     await run('cover.svg', svg('<rect width="1280" height="640" fill="#0f0"/>', '0 0 1280 640'), { size: '1280x640' });
     expect((await look('cover-og.png')).size).toEqual([1280, 640]);
@@ -122,6 +129,12 @@ describe('og', () => {
 
   it('does not warn about a shape or a paint from the same file', async () => {
     await run('cover.svg', svg(`${PLATE}<defs><g id="a"/></defs><use href="#a"/><style>.b{fill:url(#p)}</style>`));
+    expect(warnings).toEqual([]);
+  });
+
+  // How a browser writes quotes inside a style attribute.
+  it('does not warn about its own gradient behind &quot;', async () => {
+    await run('cover.svg', svg(`${PLATE}<rect style="fill: url(&quot;#g&quot;)" width="9" height="9"/>`));
     expect(warnings).toEqual([]);
   });
 

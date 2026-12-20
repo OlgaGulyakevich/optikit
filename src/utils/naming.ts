@@ -135,34 +135,39 @@ export const buildImageJobs = (
   return jobs;
 };
 
-/** A photo's path without its extension and density: `trip/hero@2x.png` and `trip/hero.png` share one. */
-const coreOf = (input: string): string => join(dirname(input), basename(input, extname(input)).replace(/@[12]x$/, ''));
-
 /**
  * Which photos to write at several widths. A width leaves no room for the density in the name, so
  * of `hero.png` and `hero@2x.png`, one picture at two sizes, only the `@2x` is taken.
  *
- * @throws Error when two different files would still get one name (`lake.png` and `lake.jpg`)
+ * @param nameOf - where a photo's files will go, without the width; web names are applied by then
+ * @throws Error when two photos would still get one name (`lake.png` and `lake.jpg`)
  */
-export const pickForWidths = (inputs: readonly string[]): { sources: string[]; skipped: { file: string; larger: string }[] } => {
-  const doubles = new Map(inputs.filter((input) => /@2x\.[^.]+$/.test(input)).map((input) => [coreOf(input), input]));
+export const pickForWidths = (
+  inputs: readonly string[],
+  nameOf: (input: string) => string,
+): { sources: string[]; skipped: { file: string; larger: string }[] } => {
+  const present = new Set(inputs);
   const skipped: { file: string; larger: string }[] = [];
   const taken = new Map<string, string>();
   for (const input of inputs) {
-    const core = coreOf(input);
-    const larger = doubles.get(core);
-    if (larger !== undefined && larger !== input && !input.includes('@2x.')) {
+    const ext = extname(input);
+    const larger = `${input.slice(0, -ext.length).replace(/@1x$/, '')}@2x${ext}`;
+    if (present.has(larger)) {
       skipped.push({ file: input, larger });
       continue;
     }
-    const other = taken.get(core);
+    const name = nameOf(input);
+    const other = taken.get(name);
     if (other !== undefined) {
       throw new Error(`--widths would give ${other} and ${input} the same names. Rename one, or run them into different folders.`);
     }
-    taken.set(core, input);
+    taken.set(name, input);
   }
   return { sources: [...taken.values()], skipped };
 };
+
+/** Name of a photo's files at several widths, before the width: the density leaves it. */
+export const widthStem = (input: string): string => basename(input, extname(input)).replace(/@[12]x$/, '');
 
 /**
  * Plan one photo at several widths: `photo-800.webp`, `photo-1600.webp`, and AVIF beside each when
@@ -177,7 +182,7 @@ export const buildWidthJobs = (
   widths: readonly number[],
   opts: ImageNamingOptions,
 ): (SharpJob & { resize: Size })[] => {
-  const core = basename(input, extname(input)).replace(/@[12]x$/, '');
+  const core = widthStem(input);
   const formats: SharpFormat[] = opts.avif ? ['webp', 'avif'] : ['webp'];
 
   return widthLadder(widths, source.width).flatMap((width) =>

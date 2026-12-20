@@ -132,7 +132,7 @@ export const siteCheckCommand: CliCommand = {
     const read = files.length - unread.length;
     const next = CHECK_KINDS.flatMap((kind) => {
       const found = [...new Set(defects.filter((defect) => defect.kind === kind).map(({ file }) => file))];
-      return found.length > 0 ? [nextStep(kind, found, [config.input].flat())] : [];
+      return found.length > 0 ? [nextStep(kind, found)] : [];
     });
 
     if (config.json) {

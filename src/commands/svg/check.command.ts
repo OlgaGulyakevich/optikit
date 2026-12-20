@@ -70,7 +70,7 @@ export const runSvgCheck = async (raw: unknown): Promise<void> => {
   }
   failGate({
     ...(failed.length > 0 ? { summary: `${failed.length} of ${files.length} SVG(s) failed, listed above.` } : {}),
-    next: failed.length > 0 ? [nextStep('svg', failed, [config.input].flat(), config.requireName ? ['--require-name'] : [])] : [],
+    next: failed.length > 0 ? [nextStep('svg', failed, config.requireName ? ['--require-name'] : [])] : [],
     unread,
   });
 };

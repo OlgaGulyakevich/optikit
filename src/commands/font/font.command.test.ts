@@ -100,6 +100,7 @@ describe('font --pin', () => {
     ['ital=1', 'italic'],
     ['slnt=-10', 'italic'],
     ['slnt=0', 'normal'],
+    ['ital=0,slnt=-10', 'italic'],
   ])('--pin %s writes font-style: %s into the rule', (pin, style) => {
     const pins = parsePins(pin);
     expect(isItalic({ italic: false }, pins)).toBe(style === 'italic');
