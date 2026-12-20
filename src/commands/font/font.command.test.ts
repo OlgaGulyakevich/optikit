@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { logger } from '../../core/logger.js';
 import { fontInfoOf } from '../../tools/font.tool.js';
+import { isItalic, parsePins } from '../../utils/font-axes.js';
 import { fontCommand } from './font.command.js';
 
 const FIXTURE = new URL('./fixtures/Roboto-400.ttf', import.meta.url);
@@ -93,6 +94,15 @@ describe('font --pin', () => {
   it('writes the one weight into the rule when the weight is fixed', async () => {
     quiet();
     expect((await runOn('weight', { pin: 'wght=600' })).css).toContain('font-weight: 600;');
+  });
+
+  it.each([
+    ['ital=1', 'italic'],
+    ['slnt=-10', 'italic'],
+    ['slnt=0', 'normal'],
+  ])('--pin %s writes font-style: %s into the rule', (pin, style) => {
+    const pins = parsePins(pin);
+    expect(isItalic({ italic: false }, pins)).toBe(style === 'italic');
   });
 
   it('fails a font that lacks the axis, and writes nothing for it', async () => {

@@ -8,7 +8,7 @@ import { logger } from '../../core/logger.js';
 import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { imageSize, type SharpFormat, type SharpJob } from '../../tools/sharp.tool.js';
 import { srcsetOf } from '../../utils/image-size.js';
-import { buildImageJobs, buildWidthJobs, commonBaseDir, toPosixPath } from '../../utils/naming.js';
+import { buildImageJobs, buildWidthJobs, commonBaseDir, pickForWidths, toPosixPath } from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { imgSchema } from './img.schema.js';
 
@@ -72,7 +72,9 @@ export const imgCommand: CliCommand = {
     };
 
     // By source, not by job: a broken image should be reported once, not once per variant.
-    const sources = [...new Set(planned.map((job) => job.input))];
+    const all = [...new Set(planned.map((job) => job.input))];
+    const { sources, skipped } = config.widths === undefined ? { sources: all, skipped: [] } : pickForWidths(all);
+    skipped.forEach(({ file, larger }) => logger.info(`${file}: skipped, ${larger} is the larger copy of the same picture.`));
     const failed = await runBatch(sources, (source) => source, async (source) => {
       if (config.widths === undefined) {
         for (const job of planned.filter(({ input }) => input === source)) await write(job);

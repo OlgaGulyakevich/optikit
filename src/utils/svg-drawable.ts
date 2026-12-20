@@ -4,12 +4,10 @@
  */
 const TRAPS: readonly { pattern: RegExp; warning: string }[] = [
   {
-    pattern: /<image\b[^<>]*?\shref\s*=\s*["'](?!\s*data:)/i,
-    warning: 'it shows an image from another file, which is left out: embed it as a data: URL',
-  },
-  {
-    pattern: /<image\b[^<>]*?\sxlink:href\s*=\s*["'](?!\s*data:)/i,
-    warning: 'it shows an image from another file, which is left out: embed it as a data: URL',
+    // Any address that is neither inside this file (#id) nor carried in it (data:), in an attribute or in CSS.
+    pattern:
+      /<(?:image|use|feImage)\b[^<>]*?\s(?:xlink:)?href\s*=\s*["'](?!\s*(?:data:|#))|url\(\s*["']?(?!\s*["']?\s*(?:data:|#))|@import\b/i,
+    warning: 'it refers to another file (an image, a symbol, a style), which is left out: put it inside the SVG',
   },
   { pattern: /<foreignObject\b/i, warning: 'it holds HTML in <foreignObject>, which is left out: draw that part as SVG' },
   {
@@ -18,7 +16,6 @@ const TRAPS: readonly { pattern: RegExp; warning: string }[] = [
   },
 ];
 
-/** Warnings for one SVG, each once. Empty when nothing in it draws differently. */
-export const drawingWarnings = (svg: string): string[] => [
-  ...new Set(TRAPS.filter(({ pattern }) => pattern.test(svg)).map(({ warning }) => warning)),
-];
+/** Warnings for one SVG. Empty when nothing in it draws differently. */
+export const drawingWarnings = (svg: string): string[] =>
+  TRAPS.filter(({ pattern }) => pattern.test(svg)).map(({ warning }) => warning);

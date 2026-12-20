@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../../core/logger.js';
 import { ogCommand } from './og.command.js';
 
-const svg = (body: string, box = '0 0 1200 630') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`;
+const svg = (body: string, box = '0 0 1200 630') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}">${body}</svg>`;
 const PLATE = '<rect width="1200" height="630" fill="#ff0000"/>';
 
 describe('og', () => {
@@ -76,6 +76,20 @@ describe('og', () => {
     expect((await readdir(out)).sort()).toEqual(['icon-og.png', 'photo-og.jpg']);
   });
 
+  it('does not turn the icons of a folder into previews because a cover was named beside it', async () => {
+    await mkdir(join(dir, 'photos'));
+    await writeFile(join(dir, 'photos', 'icon.svg'), svg(PLATE));
+    await writeFile(join(dir, 'cover.svg'), svg(PLATE));
+    await ogCommand.run({ input: [join(dir, 'cover.svg'), join(dir, 'photos')], out });
+    expect(await readdir(out)).toEqual(['cover-og.png']);
+  });
+
+  it('takes an SVG named through a pattern with braces', async () => {
+    await writeFile(join(dir, 'cover.svg'), svg(PLATE));
+    await ogCommand.run({ input: `${dir}/*.{svg,png}`, out });
+    expect(await readdir(out)).toEqual(['cover-og.png']);
+  });
+
   it('--size gives another size, such as the one GitHub wants', async () => {
     await run('cover.svg', svg('<rect width="1280" height="640" fill="#0f0"/>', '0 0 1280 640'), { size: '1280x640' });
     expect((await look('cover-og.png')).size).toEqual([1280, 640]);
@@ -90,7 +104,10 @@ describe('og', () => {
   // Each of these leaves a hole or another font in the picture, and the file looks written all the same.
   it.each([
     ['live text', '<text x="9" y="99">Hi</text>', 'live text'],
-    ['an outside image', '<image href="photo.png" width="9" height="9"/>', 'image from another file'],
+    ['an outside image', '<image href="photo.png" width="9" height="9"/>', 'refers to another file'],
+    ['a shape from a sprite', '<use href="sprite.svg#a"/>', 'refers to another file'],
+    ['a filter with an outside image', '<filter id="f"><feImage xlink:href="a.png"/></filter>', 'refers to another file'],
+    ['a style with an outside file', '<style>.a{fill:url(paint.svg#b)}</style>', 'refers to another file'],
     ['HTML inside', '<foreignObject width="9" height="9"><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>', '<foreignObject>'],
   ])('warns about %s', async (_label, body, text) => {
     await run('cover.svg', svg(PLATE + body));
@@ -100,6 +117,11 @@ describe('og', () => {
   it('does not warn about an image embedded in the file', async () => {
     const dot = (await sharp({ create: { width: 2, height: 2, channels: 3, background: '#00f' } }).png().toBuffer()).toString('base64');
     await run('cover.svg', svg(`${PLATE}<image href="data:image/png;base64,${dot}" width="9" height="9"/>`));
+    expect(warnings).toEqual([]);
+  });
+
+  it('does not warn about a shape or a paint from the same file', async () => {
+    await run('cover.svg', svg(`${PLATE}<defs><g id="a"/></defs><use href="#a"/><style>.b{fill:url(#p)}</style>`));
     expect(warnings).toEqual([]);
   });
 

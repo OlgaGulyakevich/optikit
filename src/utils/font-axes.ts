@@ -23,6 +23,12 @@ export const parsePins = (text: string): AxisPins | undefined => {
   return pins;
 };
 
+/** Whether the letters come out slanted: a fixed `ital` or `slnt` axis decides, else the font itself. */
+export const isItalic = (font: { italic: boolean }, pins: AxisPins | undefined): boolean => {
+  const slant = pins?.['ital'] ?? pins?.['slnt'];
+  return slant === undefined ? font.italic : slant !== 0;
+};
+
 /**
  * Stop when a pin does not fit the font. HarfBuzz would cut an out-of-range value to the nearest
  * end without saying so, and the letters would come out different from what was asked for.

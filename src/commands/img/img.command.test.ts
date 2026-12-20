@@ -107,6 +107,27 @@ describe('img sizes', () => {
     expect(info.mock.calls[0]?.[0]).toBe('  webp srcset="ozero-1-200.webp 200w"');
   });
 
+  // Without the density in the name both would be lake-200.webp, and one photo would vanish.
+  it('--widths takes hero@2x.png and leaves hero.png, its smaller copy', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await photo('hero.png', 400, 300);
+    await photo('hero@2x.png', 800, 600);
+
+    await run({ widths: '200,800' });
+
+    expect((await readdir(out)).sort()).toEqual(['hero-200.webp', 'hero-800.webp']);
+    expect(info.mock.calls.flat().join('\n')).toMatch(/hero\.png: skipped, .*hero@2x\.png is the larger copy/);
+  });
+
+  it('--widths stops before any write when two photos would get one name', async () => {
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    await photo('lake.png', 400, 300);
+    await photo('lake.jpg', 400, 300);
+
+    await expect(run({ widths: '200' })).rejects.toThrow(/lake\.jpg.*lake\.png|lake\.png.*lake\.jpg/s);
+    await expect(readdir(out)).rejects.toThrow();
+  });
+
   it('names a broken photo once and still writes the others', async () => {
     vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);

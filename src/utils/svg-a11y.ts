@@ -28,10 +28,11 @@ const isElement = (node: XastChild): node is XastElement => node.type === 'eleme
 const elementsIn = (node: XastElement): XastElement[] =>
   node.children.filter(isElement).flatMap((child) => [child, ...elementsIn(child)]);
 
-const textOf = (node: XastElement): string =>
-  node.children
-    .map((child) => (child.type === 'text' || child.type === 'cdata' ? child.value : isElement(child) ? textOf(child) : ''))
-    .join('');
+/** Whether there is any text inside, at any depth. Stops at the first it meets. */
+const hasText = (node: XastElement): boolean =>
+  node.children.some((child) =>
+    child.type === 'text' || child.type === 'cdata' ? child.value.trim() !== '' : isElement(child) && hasText(child),
+  );
 
 /** Parse with svgo's own parser, which throws on malformed XML; the output is discarded. */
 const parse = (source: string): XastElement | undefined => {
@@ -93,12 +94,9 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
   const decorative = hidden === 'true' || role === 'presentation' || role === 'none';
 
   const title = root.children.filter(isElement).find((child) => child.name === 'title');
-  const labelledText = (labelledBy ?? '')
-    .split(/\s+/)
-    .map((id) => byId.get(id))
-    .map((node) => (node ? textOf(node) : ''))
-    .join('');
-  const named = [label ?? '', title ? textOf(title) : '', labelledText].some((text) => text.trim() !== '');
+  // Each id once: repeated thousands of times, it would be read as many times.
+  const labelled = [...new Set((labelledBy ?? '').split(/\s+/))].map((id) => byId.get(id));
+  const named = (label ?? '').trim() !== '' || [title, ...labelled].some((node) => node !== undefined && hasText(node));
 
   if (!decorative && named && role !== 'img') {
     problems.push('it has a name but no role="img": add role="img" to the root <svg>, or screen readers may skip it');

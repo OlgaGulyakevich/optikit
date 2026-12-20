@@ -60,8 +60,8 @@ describe('check', () => {
     const [summary, ...next] = outcome.split('\n');
     expect(summary).toBe('4 defect(s) in 5 file(s) checked (faststart 1, svg 1, name 1, dims 1).');
     expect(next.map((line) => line.replaceAll(site, ''))).toEqual([
-      "Next, faststart: optikit video faststart '/video/hero.mp4' --out optimized (then put each result in place of its source)",
-      "Next, svg: correct each file as its line says, then optikit svg check '/logo.svg'",
+      "Next, faststart: run this, then put each result in place of its source: optikit video faststart '/video/hero.mp4' --out optimized",
+      "Next, svg: correct each file as its line says, then run: optikit svg check '/logo.svg'",
       expect.stringMatching(/^Next, name: .*--web-names/),
       expect.stringMatching(/^Next, dims: .*width and height/),
     ]);

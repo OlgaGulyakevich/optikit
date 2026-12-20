@@ -1,5 +1,8 @@
+import { optimize } from 'svgo';
+import type { XastChild, XastElement, XastRoot } from 'svgo';
+
 /**
- * Optical centring for icons — pure maths and SVG text helpers, no IO.
+ * Optical centring for icons — pure maths and SVG helpers, no IO.
  *
  * A browser centres a shape by its bounding box; the eye centres it by its
  * centre of mass — where the "ink" balances. For a filled shape that point is
@@ -294,33 +297,28 @@ export const hasStrokes = (svg: string): boolean =>
   /\sstroke\s*=\s*["'](?!none["'])[^"']+["']|[\s;"']stroke\s*:\s*(?!none\b)[^;"']+/i.test(svg);
 
 /**
- * A `<title>` or `<desc>` with its text, CDATA included. The text stops at the next tag, so an empty
- * `<title/>`, repeated thousands of times, does not read to the end of the file each time; a CDATA part
- * cannot run past its own `]]>`, so many of them have one reading and not 2ⁿ.
- */
-const LABEL = /<(title|desc)\b[^<>]*>[^<]*(?:<!\[CDATA\[(?:[^\]]|\](?!\]>))*\]\]>[^<]*)*<\/\1>/gi;
-
-/**
  * Wrap the icon's content in `<g transform="translate(x y)">`. svgo then bakes
  * the translate into the path coordinates, so no `transform` is left behind.
  *
- * `<title>` and `<desc>` stay first under the root: moved into the group they
- * would stop naming the SVG for screen readers.
+ * The root's own `<title>` and `<desc>` stay first under it: moved into the group they
+ * would stop naming the SVG for screen readers. Those of inner groups stay where they are.
+ * Done on svgo's parsed tree, not on the text: a title can hold comments, CDATA and elements.
+ *
+ * @throws when the file is not well-formed SVG
  */
 export const wrapInTranslate = (svg: string, shift: Point): string => {
-  const root = ROOT.exec(svg);
-  const close = svg.lastIndexOf('</svg>');
-  if (!root || close === -1) return svg;
-
-  const start = root.index + root[0].length;
-  const body = svg.slice(start, close);
-  const labels = body.match(LABEL) ?? [];
-  const content = labels.reduce((rest, label) => rest.replace(label, ''), body);
-
-  return (
-    svg.slice(0, start) +
-    labels.join('') +
-    `<g transform="translate(${shift.x} ${shift.y})">${content}</g>` +
-    svg.slice(close)
-  );
+  const isLabel = (node: XastChild) => node.type === 'element' && (node.name === 'title' || node.name === 'desc');
+  const wrap = (root: XastRoot) => {
+    const icon = root.children.find((node) => node.type === 'element');
+    if (icon === undefined) return null;
+    const group: XastElement = {
+      type: 'element',
+      name: 'g',
+      attributes: { transform: `translate(${shift.x} ${shift.y})` },
+      children: icon.children.filter((node) => !isLabel(node)),
+    };
+    icon.children = [...icon.children.filter(isLabel), group];
+    return null;
+  };
+  return optimize(svg, { plugins: [{ name: 'optikit-wrap', fn: wrap }] }).data;
 };

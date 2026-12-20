@@ -46,7 +46,7 @@ export const runCheck = async (raw: unknown): Promise<void> => {
   }
   failGate({
     ...(failed.length > 0 ? { summary: `${failed.length} of ${files.length} video(s) are not faststart.` } : {}),
-    next: failed.length > 0 ? [nextStep('faststart', failed)] : [],
+    next: failed.length > 0 ? [nextStep('faststart', failed, [config.input].flat())] : [],
     unread,
   });
 };

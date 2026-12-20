@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
@@ -16,6 +16,21 @@ const SVG = /\.svg$/i;
 
 /** Share of the picture a crop may cut before the person hears about it. */
 const CROP_WORTH_NAMING = 0.01;
+
+/**
+ * Photos from anywhere, an SVG only when it is named: as a file, or by a pattern that says svg. A
+ * folder of photos usually holds icons too, and no one wants a preview of each.
+ */
+const collectCovers = async (inputs: readonly string[], outDir: string): Promise<string[]> => {
+  const found = await Promise.all(
+    inputs.map(async (input) => {
+      const files = await collectInputs(input, outDir);
+      const folder = (await stat(input).catch(() => undefined))?.isDirectory() === true;
+      return !folder && /svg/i.test(input) ? files : files.filter((file) => !SVG.test(file));
+    }),
+  );
+  return [...new Set(found.flat())].sort();
+};
 
 /** Say what will be missing from a drawn cover: what the engine leaves out, and what the crop cuts. */
 const warnAboutDrawing = async (input: string, target: { width: number; height: number }): Promise<void> => {
@@ -51,10 +66,7 @@ export const ogCommand: CliCommand = {
   async run(raw: unknown): Promise<void> {
     const config = ogSchema.parse(raw); // runtime boundary: unknown → OgConfig
 
-    // An SVG only when it is named: a folder of photos usually holds icons too, and no one wants
-    // a preview of each.
-    const wantsSvg = [config.input].flat().some((one) => SVG.test(one));
-    const files = (await collectInputs(config.input, config.out)).filter((file) => wantsSvg || !SVG.test(file));
+    const files = await collectCovers([config.input].flat(), config.out);
     const base = commonBaseDir(files);
     if (config.webNames) assertNoWebNameCollisions(files, base);
     const jobs = buildOgJobs(files, {

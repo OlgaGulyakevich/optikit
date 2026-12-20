@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { rename, stat } from 'node:fs/promises';
 import { describeInput } from '../../core/input.schema.js';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import type { Command as Program } from 'commander';
@@ -22,8 +22,10 @@ import { collectVideos, transcodeVideos } from './transcode.js';
 const WEB_MAX_SIDE = 1920;
 
 /**
- * Write an AV1 copy beside a finished H.264 file and print the `<source>` pair. An AV1 file that is
- * no lighter is taken away again: it would only add a second download to look after.
+ * Write an AV1 copy beside a finished H.264 file and print the `<source>` pair. It is encoded under
+ * a name of its own and takes the final one only when it is whole and lighter, so a failed run
+ * leaves no broken file and does not touch the copy of an earlier run. No lighter: it would only
+ * add a second download to look after, so neither this copy nor an earlier one stays.
  */
 const addAv1 = async (
   { input, output, size }: { input: string; output: string; size: number },
@@ -31,23 +33,31 @@ const addAv1 = async (
   outDir: string,
 ): Promise<void> => {
   const av1 = av1Name(output);
+  const partial = av1.replace(/\.mp4$/, '.partial.mp4');
   await prepareOutput(av1, outDir, input);
-  await createTool('ffmpeg').run({
-    input,
-    output: av1,
-    codec: 'av1',
-    crf: AV1_CRF,
-    mute: resolved.mute,
-    ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
-  });
-  const av1Size = (await stat(av1)).size;
-  if (av1Size >= size) {
-    await deleteFileIfExists(av1);
-    logger.info(`  AV1 came out no lighter (${formatBytes(av1Size)}), so the H.264 file stays alone.`);
-    return;
+  await prepareOutput(partial, outDir, input);
+  try {
+    await createTool('ffmpeg').run({
+      input,
+      output: partial,
+      codec: 'av1',
+      crf: AV1_CRF,
+      mute: resolved.mute,
+      ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
+    });
+    const av1Size = (await stat(partial)).size;
+    if (av1Size >= size) {
+      await deleteFileIfExists(av1);
+      logger.info(`  AV1 came out no lighter (${formatBytes(av1Size)}), so the H.264 file stays alone.`);
+      return;
+    }
+    const codecs = av1Codecs(await probeAv1(partial));
+    await rename(partial, av1);
+    logger.success(`${av1} (AV1, ${describeShrink(size, av1Size)} than H.264)`);
+    logger.info(`  In the page, AV1 first:\n${sourcePair(toPosixPath(relative(outDir, output)), codecs)}`);
+  } finally {
+    await deleteFileIfExists(partial);
   }
-  logger.success(`${av1} (AV1, ${describeShrink(size, av1Size)} than H.264)`);
-  logger.info(`  In the page, AV1 first:\n${sourcePair(toPosixPath(relative(outDir, output)), av1Codecs(await probeAv1(av1)))}`);
 };
 
 /** Run `compress`: CRF by default, or 2-pass to a hard size budget with `--max`. */

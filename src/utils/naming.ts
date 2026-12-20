@@ -135,6 +135,35 @@ export const buildImageJobs = (
   return jobs;
 };
 
+/** A photo's path without its extension and density: `trip/hero@2x.png` and `trip/hero.png` share one. */
+const coreOf = (input: string): string => join(dirname(input), basename(input, extname(input)).replace(/@[12]x$/, ''));
+
+/**
+ * Which photos to write at several widths. A width leaves no room for the density in the name, so
+ * of `hero.png` and `hero@2x.png`, one picture at two sizes, only the `@2x` is taken.
+ *
+ * @throws Error when two different files would still get one name (`lake.png` and `lake.jpg`)
+ */
+export const pickForWidths = (inputs: readonly string[]): { sources: string[]; skipped: { file: string; larger: string }[] } => {
+  const doubles = new Map(inputs.filter((input) => /@2x\.[^.]+$/.test(input)).map((input) => [coreOf(input), input]));
+  const skipped: { file: string; larger: string }[] = [];
+  const taken = new Map<string, string>();
+  for (const input of inputs) {
+    const core = coreOf(input);
+    const larger = doubles.get(core);
+    if (larger !== undefined && larger !== input && !input.includes('@2x.')) {
+      skipped.push({ file: input, larger });
+      continue;
+    }
+    const other = taken.get(core);
+    if (other !== undefined) {
+      throw new Error(`--widths would give ${other} and ${input} the same names. Rename one, or run them into different folders.`);
+    }
+    taken.set(core, input);
+  }
+  return { sources: [...taken.values()], skipped };
+};
+
 /**
  * Plan one photo at several widths: `photo-800.webp`, `photo-1600.webp`, and AVIF beside each when
  * `opts.avif`. Never enlarges (see `widthLadder`). A density suffix leaves the name, because the

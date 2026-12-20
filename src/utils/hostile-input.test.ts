@@ -31,6 +31,21 @@ describe('a file made to hang the tool', () => {
     expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
   });
 
+  it('a CDATA part full of things that look like the start of a <title>', () => {
+    const svg = `<svg ${NS} viewBox="0 0 24 24"><title><![CDATA[${'<title><![CDATA['.repeat(20_000)}]]><b/></title></svg>`;
+    expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
+  });
+
+  it('thousands of titles with text beside a long path', () => {
+    const svg = `<svg ${NS} viewBox="0 0 24 24"><path d="${'M0 0'.repeat(20_000)}"/>${'<title>a</title>'.repeat(20_000)}</svg>`;
+    expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
+  });
+
+  it('one id thousands of times, pointing at a large group', () => {
+    const svg = `<svg ${NS} role="img" aria-labelledby="${'a '.repeat(20_000)}"><g id="a">${'<g/>'.repeat(5000)}</g></svg>`;
+    expect(timed(() => checkSvgA11y(svg))).toBeLessThan(LIMIT_MS);
+  });
+
   it.each([['<img '], ['<img "'], ["<video '"]])('thousands of %s in HTML', (tag) => {
     expect(timed(() => elementsWithoutSize(tag.repeat(50_000)))).toBeLessThan(LIMIT_MS);
   });
@@ -46,6 +61,10 @@ describe('the same patterns on real files', () => {
   it('still keep a <title> with CDATA first under the root', () => {
     const moved = wrapInTranslate('<svg viewBox="0 0 9 9"><path d="M0 0"/><title><![CDATA[A < B]]></title></svg>', { x: 1, y: 0 });
     expect(moved).toBe('<svg viewBox="0 0 9 9"><title><![CDATA[A < B]]></title><g transform="translate(1 0)"><path d="M0 0"/></g></svg>');
+  });
+
+  it('still find an <img> with a long address and no quotes, as a minifier writes it', () => {
+    expect(elementsWithoutSize(`<img src=data:image/png;base64,${'A'.repeat(5000)}>`)).toHaveLength(1);
   });
 
   it('still find an <img> whose attributes hold > and <', () => {

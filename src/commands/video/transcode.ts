@@ -14,9 +14,16 @@ import type { ResolvedVideo } from './resolve-preset.js';
 // GIF too: an animation belongs in a <video>, where it is many times lighter and can be paused.
 const VIDEO = /\.(mp4|mov|m4v|webm|mkv|avi|gif)$/i;
 
-/** Glob `input` (file / dir / pattern) and keep only video files. */
-export const collectVideos = async (input: string | readonly string[], outDir?: string): Promise<string[]> =>
-  (await collectInputs(input, outDir)).filter((file) => VIDEO.test(file));
+/**
+ * Glob `input` (file / dir / pattern) and keep only video files. The AV1 copy that `--av1` wrote
+ * beside a clip (`hero.av1.mp4` by `hero.mp4`) is left out: it is that clip already, and on a
+ * second run it would be encoded again and take its sibling's place. Alone, it is a clip like any.
+ */
+export const collectVideos = async (input: string | readonly string[], outDir?: string): Promise<string[]> => {
+  const videos = (await collectInputs(input, outDir)).filter((file) => VIDEO.test(file));
+  const stems = new Set(videos.map((file) => file.replace(VIDEO, '')));
+  return videos.filter((file) => !/\.av1\.mp4$/i.test(file) || !stems.has(file.replace(/\.av1\.mp4$/i, '')));
+};
 
 /**
  * Transcode each file to web mp4 under `outDir`, mirroring the input structure.

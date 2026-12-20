@@ -20,10 +20,10 @@ $ optikit check public
 ✖ public/video/hero.mp4: index (moov) at 208 KB of 209 KB, so the first play
   waits for the end of the file
 ✖ 3 defect(s) in 2 file(s) checked (faststart 1, svg 2).
-  Next, faststart: optikit video faststart 'public/video/hero.mp4'
-    --out optimized (then put each result in place of its source)
-  Next, svg: correct each file as its line says, then optikit svg check
-    'public/logo.svg'
+  Next, faststart: run this, then put each result in place of its source:
+    optikit video faststart 'public/video/hero.mp4' --out optimized
+  Next, svg: correct each file as its line says, then run:
+    optikit svg check 'public/logo.svg'
 ```
 
 It exits with 2, so a build stops here, and names the command that fixes each kind. Built to automate what I kept doing by hand on my own projects.

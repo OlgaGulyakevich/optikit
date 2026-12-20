@@ -29,9 +29,10 @@ export const unsafeNameReason = (name: string): string | undefined =>
 /**
  * An opening `<img>` or `<video>` tag. Attribute values may hold `>` and `<` only inside quotes. The
  * number of parts is bounded, so a page made of unclosed tags cannot send each one to the end of
- * the file; a quoted value is one part, whatever its length.
+ * the file. A quoted value is one part and so is a run of anything else, whatever its length; the
+ * run is taken whole, `(?=(…))\2`, because split in every possible way it would never end.
  */
-const MEDIA_TAG = /<(img|video)\b(?:[^<>"']|"[^"]*"|'[^']*'){0,1000}>/gi;
+const MEDIA_TAG = /<(img|video)\b(?:(?=([^<>"']+))\2|"[^"]*"|'[^']*'){0,1000}>/gi;
 
 /** `name` as an attribute of the tag: preceded by whitespace, followed by `=`, outside quoted values. */
 const hasAttr = (tag: string, name: string): boolean =>

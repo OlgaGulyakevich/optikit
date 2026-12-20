@@ -9,7 +9,7 @@ import { logger } from '../../core/logger.js';
 import { collectInputs, fileExists, prepareOutput, keepSmaller } from '../../core/file.service.js';
 import { axisSavings, fontInfoOf, type FontJob } from '../../tools/font.tool.js';
 import { describeShrink } from '../../utils/file-size.js';
-import { axesNote, checkPins } from '../../utils/font-axes.js';
+import { axesNote, checkPins, isItalic } from '../../utils/font-axes.js';
 import { fontFaceCss, mergeFontCss, type FontFace } from '../../utils/font-face.js';
 import { commonBaseDir } from '../../utils/naming.js';
 import { SUBSET_NAMES, subsetText, unicodeRange } from '../../utils/unicode-subsets.js';
@@ -105,7 +105,7 @@ export const fontCommand: CliCommand = {
       faces.push({
         family: info.family,
         weight: pins?.['wght'] ?? info.weight,
-        italic: info.italic,
+        italic: isItalic(info, pins),
         url: relative(config.out, output).split(sep).join('/'),
         ...(range === undefined ? {} : { unicodeRange: range }),
       });

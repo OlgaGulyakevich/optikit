@@ -20,6 +20,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Fixed
 
 - `check` reported a file it had no right to read as "not valid SVG", and `video check` stopped at the first such file and never looked at the rest. Both now name the file as unread, report on the others and exit 1. `check --json` has an `unread` list.
+- `icon audit --fix`: a `<title>` inside an inner group became the name of the whole icon. Only the icon's own `<title>` and `<desc>` are kept first now.
 - `favicon`: the snippet linked `favicon.ico` with `sizes="any"`, and Chrome downloaded it next to the SVG. It now says `sizes="32x32"`, and Chrome 159 asks for the SVG alone. In a site that already has the snippet, change that one attribute.
 
 ### Security
