@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { copyFile, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import type { Tool, ToolResult } from '../core/tool.js';
 import type { Ceiling } from './ffmpeg.tool.js';
@@ -58,14 +58,25 @@ export class SharpTool implements Tool<SharpJob> {
       pipeline.trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: job.trim });
     }
 
-    let resized = job.resize !== undefined;
+    const metadata = await pipeline.metadata();
+    const source = metadata.autoOrient;
+    const size = job.resize ?? targetSize(source, job);
+    const sameSize = size.width === source.width && size.height === source.height;
+
+    // WebP to WebP at the same size: a second lossy pass only costs quality, so the file is copied.
+    // Not when it carries metadata: a copy would publish the place a photo was taken.
+    const webpAgain = metadata.format === 'webp' && job.format === 'webp';
+    const bare = metadata.exif === undefined && metadata.xmp === undefined && metadata.iptc === undefined;
+    if (webpAgain && sameSize && bare && job.trim === undefined && job.background === undefined) {
+      await copyFile(job.input, job.output);
+      return { outputs: [job.output], preserveOutput: true };
+    }
+
+    const resized = job.resize !== undefined || !sameSize;
     if (job.resize) {
       pipeline.resize(job.resize.width, job.resize.height, { fit: job.resize.fit });
-    } else if (job.maxSide !== undefined || job.scale !== undefined) {
-      const { autoOrient: source } = await pipeline.metadata();
-      const size = targetSize(source, job);
-      resized = size.width !== source.width || size.height !== source.height;
-      if (resized) pipeline.resize({ ...size, fit: 'fill' });
+    } else if (resized) {
+      pipeline.resize({ ...size, fit: 'fill' });
     }
 
     if (job.background !== undefined) {
@@ -80,9 +91,14 @@ export class SharpTool implements Tool<SharpJob> {
       .toFile(job.output);
 
     // An image made smaller on purpose must not be swapped for the original, however light that is.
-    return { outputs: [job.output], preserveOutput: resized };
+    // Nor a WebP written again: what was left out is its metadata.
+    return { outputs: [job.output], preserveOutput: resized || webpAgain };
   }
 }
+
+/** Whether an image moves. The other functions here read only the first frame. */
+export const isAnimated = async (input: string): Promise<boolean> =>
+  ((await (await open(input)).metadata()).pages ?? 1) > 1;
 
 /** Width and height of an image as a person sees it, after the EXIF turn. */
 export const imageSize = async (input: string): Promise<Size> => {

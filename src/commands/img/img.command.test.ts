@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -155,5 +155,139 @@ describe('img sizes', () => {
 
     expect(error).toHaveBeenCalledTimes(1);
     expect((await readdir(out)).sort()).toEqual(['fine-100.webp', 'fine-200.webp']);
+  });
+});
+
+describe('img from a WebP master', () => {
+  let dir: string;
+  let out: string;
+  let warnings: string[];
+  let lines: string[];
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'optikit-img-webp-'));
+    out = join(dir, 'out');
+    warnings = [];
+    lines = [];
+    vi.spyOn(logger, 'success').mockImplementation(() => undefined);
+    vi.spyOn(logger, 'info').mockImplementation((line) => void lines.push(line));
+    vi.spyOn(logger, 'warn').mockImplementation((line) => void warnings.push(line));
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const photo = async (name: string, width: number, height: number, background = '#3366cc') => {
+    const path = join(dir, name);
+    await sharp({ create: { width, height, channels: 3, background } }).toFile(path);
+    return path;
+  };
+  const sizeOf = async (name: string) => {
+    const { width, height } = await sharp(join(out, name)).metadata();
+    return [width, height];
+  };
+
+  it('--widths and --max take a WebP that is named', async () => {
+    const input = await photo('lake.webp', 900, 600);
+
+    await imgCommand.run({ input, out, widths: '300,600', avif: true });
+    await imgCommand.run({ input: `${dir}/*.webp`, out, max: '450' });
+
+    expect((await readdir(out)).sort()).toEqual([
+      'lake-300.avif', 'lake-300.webp', 'lake-600.avif', 'lake-600.webp', 'lake.webp',
+    ]);
+    expect(await sizeOf('lake-600.webp')).toEqual([600, 400]);
+    expect(await sizeOf('lake.webp')).toEqual([450, 300]);
+  });
+
+  it('--retina with --max writes each WebP once, and no JPEG under a .webp name', async () => {
+    const success = vi.spyOn(logger, 'success').mockImplementation(() => undefined);
+    const input = await photo('lake.webp', 900, 600);
+
+    await imgCommand.run({ input, out, max: '600', retina: true });
+
+    expect(success).toHaveBeenCalledTimes(2);
+    expect((await sharp(join(out, 'lake@1x.webp')).metadata()).format).toBe('webp');
+    expect(await sizeOf('lake@1x.webp')).toEqual([300, 200]);
+    expect(await sizeOf('lake@2x.webp')).toEqual([600, 400]);
+  });
+
+  // A second lossy pass at the same size gives nothing and costs quality.
+  it('copies a WebP that needs no resize, byte for byte', async () => {
+    const input = await photo('lake.webp', 900, 600);
+    const source = await readFile(input);
+
+    await imgCommand.run({ input, out, max: '2400', quality: '40' });
+    await imgCommand.run({ input, out, widths: '300,2400', quality: '40' });
+
+    expect((await readFile(join(out, 'lake.webp'))).equals(source)).toBe(true);
+    expect((await readFile(join(out, 'lake-900.webp'))).equals(source)).toBe(true);
+  });
+
+  // A copy keeps everything in the file, and a photo can carry the place it was taken.
+  it('does not copy the metadata of a photo into the result', async () => {
+    const input = join(dir, 'home.webp');
+    await sharp({ create: { width: 90, height: 60, channels: 3, background: '#3366cc' } })
+      .withExif({ IFD0: { Copyright: 'secret place' } })
+      .toFile(input);
+    expect((await sharp(input).metadata()).exif).toBeDefined(); // otherwise this test proves nothing
+
+    await imgCommand.run({ input, out, max: '2400' });
+
+    expect((await sharp(join(out, 'home.webp')).metadata()).exif).toBeUndefined();
+  });
+
+  it('stops on a WebP named without a size, and says what to add', async () => {
+    const input = await photo('lake.webp', 900, 600);
+    await expect(imgCommand.run({ input, out })).rejects.toThrow(/WebP.*--widths.*--max/s);
+    await expect(readdir(out)).rejects.toThrow();
+  });
+
+  it('without a size, names the WebP it left beside the photos it took', async () => {
+    const input = [await photo('a.jpg', 90, 60), await photo('b.webp', 90, 60)];
+    await imgCommand.run({ input, out });
+    expect(await readdir(out)).toEqual(['a.webp']);
+    expect(warnings.join('\n')).toMatch(/1 WebP.*--widths.*--max/s);
+  });
+
+  // A folder often holds the results of an earlier run: they must not go round again.
+  it('leaves the WebP of a folder alone, and says how to take them when there is nothing else', async () => {
+    await photo('hero.jpg', 900, 600);
+    await photo('hero-300.webp', 300, 200);
+    await imgCommand.run({ input: dir, out, widths: '300' });
+    expect(await readdir(out)).toEqual(['hero-300.webp']);
+    expect(warnings).toEqual([]);
+
+    await mkdir(join(dir, 'masters'));
+    await photo('masters/lake.webp', 900, 600);
+    await imgCommand.run({ input: join(dir, 'masters'), out, widths: '300' });
+    expect(warnings.join('\n')).toMatch(/1 WebP.*\*\.webp/s);
+  });
+
+  it('takes the PNG or JPG over a WebP of the same name: that is the original', async () => {
+    await photo('hero.jpg', 900, 600, '#ff0000');
+    await photo('hero@2x.webp', 900, 600, '#0000ff');
+
+    await imgCommand.run({ input: [join(dir, 'hero.jpg'), join(dir, 'hero@2x.webp')], out, widths: '300' });
+
+    expect(await readdir(out)).toEqual(['hero-300.webp']);
+    const [red = 0, , blue = 0] = await sharp(join(out, 'hero-300.webp')).removeAlpha().raw().toBuffer();
+    expect(red).toBeGreaterThan(blue);
+    expect(lines.join('\n')).toMatch(/hero@2x\.webp: skipped, .*hero\.jpg/);
+  });
+
+  it('refuses an animated WebP: only its first frame would be left', async () => {
+    const frames = await Promise.all(
+      ['#ff0000', '#0000ff'].map((background) =>
+        sharp({ create: { width: 90, height: 60, channels: 3, background } }).png().toBuffer()),
+    );
+    const input = join(dir, 'loop.webp');
+    await sharp(frames, { join: { animated: true } }).webp().toFile(input);
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
+    await expect(imgCommand.run({ input, out, max: '45' })).rejects.toThrow('1 of 1 file(s) failed');
+    expect(error.mock.calls.flat().join('\n')).toMatch(/animated/);
   });
 });

@@ -1,5 +1,5 @@
 import { copyFile, lstat, mkdir, stat, unlink } from 'node:fs/promises';
-import { dirname, isAbsolute, join, normalize, parse, posix, relative, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, normalize, parse, posix, relative, sep } from 'node:path';
 import { glob } from 'tinyglobby';
 import { toPosixPath } from '../utils/naming.js';
 
@@ -124,6 +124,34 @@ export const collectInputs = async (input: string | readonly string[], outDir?: 
     ...(disk === '' ? {} : { cwd: disk }),
   });
   return files.sort();
+};
+
+/** Whether an input asks for `ext` by its ending: `a.svg`, `*.svg`, `*.{svg,png}`. A folder named `svg-icons` does not. */
+const asksFor = (input: string, ext: string): boolean =>
+  new RegExp(`\\.(?:${ext}|\\{(?:[^{}/]*,)?${ext}(?:,[^{}/]*)?\\})$`, 'i').test(input);
+
+/**
+ * Like `collectInputs`, but files ending in `ext` are taken only when they are named: as a file, or
+ * by a pattern that ends in it. For a format that usually lies in a folder for another reason, such
+ * as icons beside the photos. Those left out come back too, for the message.
+ *
+ * @param ext - without the dot, lowercase
+ */
+export const collectNamed = async (
+  inputs: readonly string[],
+  outDir: string,
+  ext: string,
+): Promise<{ files: string[]; leftOut: string[] }> => {
+  const taken = new Set<string>();
+  const left = new Set<string>();
+  for (const input of inputs) {
+    const folder = (await stat(input).catch(() => undefined))?.isDirectory() === true;
+    const named = !folder && asksFor(input, ext);
+    for (const file of await collectInputs(input, outDir)) {
+      (named || extname(file).toLowerCase() !== `.${ext}` ? taken : left).add(file);
+    }
+  }
+  return { files: [...taken].sort(), leftOut: [...left].filter((file) => !taken.has(file)).sort() };
 };
 
 /**
