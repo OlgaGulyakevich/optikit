@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configs/schema.json",
+  // Oxlint runs here only for landmines: the honesty of tests an agent writes. ESLint stays the
+  // linter of the code. The same setup as in motion-debug (OLG-473, 20.12.2026).
+  "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
+  "categories": {
+    "correctness": "off"
+  },
+  "ignorePatterns": ["dist", "notes", "samples"],
+  "rules": {
+    // Starting the CLI and the plugin hook inside a test is what cli.test.ts and
+    // plugin-hook.test.ts check: exit codes and what reaches the terminal (9 places on the
+    // trial, none of them a mistake).
+    "landmines/no-cold-start-in-test": "off"
+  }
+}
