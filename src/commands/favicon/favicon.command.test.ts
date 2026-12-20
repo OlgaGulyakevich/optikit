@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -57,6 +57,17 @@ describe('favicon apple-touch-icon', () => {
   it('lets --background override the plate colour', async () => {
     const out = await run(ROUNDED_LIME, 'chosen', { background: '#102030' });
     expect(await corner(join(out, 'apple-touch-icon.png'))).toEqual([16, 32, 48, 255]);
+  });
+});
+
+// Chrome 159, 20.12.2026: with sizes="any" it downloaded the .ico beside the SVG, with a real size
+// only the SVG. Firefox takes the SVG either way.
+describe('favicon snippet', () => {
+  it('gives the .ico a real size, so Chrome goes straight to the SVG', async () => {
+    const snippet = await readFile(join(await run(ROUNDED_LIME, 'snippet'), 'favicon-snippet.html'), 'utf8');
+
+    expect(snippet).toContain('<link rel="icon" href="/favicon.ico" sizes="32x32">');
+    expect(snippet).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
   });
 });
 
