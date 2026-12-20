@@ -2,14 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-20
 
 ### Added
 
 - `img --max <px>`: the longest side of the result, so a 6720 px camera photo does not ship at 6720 px. A smaller image is not enlarged. With `--retina` it is the size of `@2x`.
 - `img --widths 800,1600,2400`: a file per width, and the `srcset` ready to paste for each format. On a phone 390 px wide with a 3x screen, Chrome took 67 KB of AVIF instead of the 330 KB of `@2x`.
 - `video compress --av1`: a second file in AV1 beside the H.264 one, and the `<source>` pair to paste. On seven clips it was 8 to 93% lighter at the same look. Off by default; H.264 stays the file that plays everywhere.
-- `font --pin ROND=100,opsz=14`: fixes axes of a variable font at one value. When two or more axes are left and the file is over 100 KB, the output now says what each axis weighs. A client's font with three axes went from 427 KB to 72 KB with two of them fixed.
+- `font --pin ROND=100,opsz=14`: fixes axes of a variable font at one value. When two or more axes are left and the file is over 100 KB, the output now says what each axis weighs. A brand font with three axes went from 427 KB to 72 KB with two of them fixed.
 - `og cover.svg`: a drawn cover becomes a PNG without a browser. The command warns about what would differ from one: an outside image, HTML inside the SVG, live text, a crop. `--size 1280x640` sets another size, for a photo too. An SVG is taken only when it is named, so `og <folder>` gives what it gave before.
 - `check`, `svg check` and `video check` end with what to do next: for clips without faststart and for SVGs, the command to run, with the file names quoted for the shell. `check --json` gives the same lines as `next`, and the plugin hook passes them on.
 
