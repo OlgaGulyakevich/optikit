@@ -216,7 +216,7 @@ export const verifyFix = (
 };
 
 /** The opening `<svg …>` tag — every helper below only touches the root. */
-const ROOT = /<svg\b[^>]*>/i;
+const ROOT = /<svg\b[^<>]*>/i; // not past the next `<`: thousands of unclosed `<svg ` must not each read to the end
 
 /**
  * Read the root `viewBox`, falling back to numeric `width`/`height`.
@@ -294,6 +294,12 @@ export const hasStrokes = (svg: string): boolean =>
   /\sstroke\s*=\s*["'](?!none["'])[^"']+["']|[\s;"']stroke\s*:\s*(?!none\b)[^;"']+/i.test(svg);
 
 /**
+ * A `<title>` or `<desc>` with its text, CDATA included. The text stops at the next tag, so an empty
+ * `<title/>`, repeated thousands of times, does not read to the end of the file each time.
+ */
+const LABEL = /<(title|desc)\b[^<>]*>[^<]*(?:<!\[CDATA\[[\s\S]*?\]\]>[^<]*)*<\/\1>/gi;
+
+/**
  * Wrap the icon's content in `<g transform="translate(x y)">`. svgo then bakes
  * the translate into the path coordinates, so no `transform` is left behind.
  *
@@ -307,7 +313,7 @@ export const wrapInTranslate = (svg: string, shift: Point): string => {
 
   const start = root.index + root[0].length;
   const body = svg.slice(start, close);
-  const labels = body.match(/<(title|desc)\b[^>]*>[\s\S]*?<\/\1>/gi) ?? [];
+  const labels = body.match(LABEL) ?? [];
   const content = labels.reduce((rest, label) => rest.replace(label, ''), body);
 
   return (

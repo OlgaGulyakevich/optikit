@@ -26,8 +26,12 @@ const NAME_RULES: readonly { test: (name: string) => boolean; reason: (name: str
 export const unsafeNameReason = (name: string): string | undefined =>
   NAME_RULES.find((rule) => rule.test(name))?.reason(name);
 
-/** An opening `<img>` or `<video>` tag. Attribute values may hold `>` only inside quotes. */
-const MEDIA_TAG = /<(img|video)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+/**
+ * An opening `<img>` or `<video>` tag. Attribute values may hold `>` and `<` only inside quotes. The
+ * number of parts is bounded, so a page made of unclosed tags cannot send each one to the end of
+ * the file; a quoted value is one part, whatever its length.
+ */
+const MEDIA_TAG = /<(img|video)\b(?:[^<>"']|"[^"]*"|'[^']*'){0,1000}>/gi;
 
 /** `name` as an attribute of the tag: preceded by whitespace, followed by `=`, outside quoted values. */
 const hasAttr = (tag: string, name: string): boolean =>

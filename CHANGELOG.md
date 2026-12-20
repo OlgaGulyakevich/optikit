@@ -20,6 +20,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - `check` reported a file it had no right to read as "not valid SVG", and `video check` stopped at the first such file and never looked at the rest. Both now name the file as unread, report on the others and exit 1. `check --json` has an `unread` list.
 - `favicon`: the snippet linked `favicon.ico` with `sizes="any"`, and Chrome downloaded it next to the SVG. It now says `sizes="32x32"`, and Chrome 159 asks for the SVG alone. In a site that already has the snippet, change that one attribute.
 
+### Security
+
+- A small file made on purpose could hang a command for minutes: 250 KB of `<svg ` in `icon audit`, empty `<title/>` tags in `icon audit --fix`, unclosed `<img ` tags in `check`. The patterns that read them now take time in proportion to the file. Found by reading the three places the scan of 29.11.2026 did not reach.
+- `font` does not trust the axis table of a font: a false record size made it read one axis 65535 times.
+
 ## [0.12.1] - 2026-12-15
 
 ### Fixed

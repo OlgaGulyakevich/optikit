@@ -73,12 +73,13 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
   if (root?.name !== 'svg') return { status: 'failed', problems: ['the root element is not <svg>'] };
 
   const all = [root, ...elementsIn(root)];
-  const ids = new Set(all.map((node) => node.attributes.id).filter((id) => id !== undefined));
+  // Reversed, so that of two elements with one id the first stays, as in a browser.
+  const byId = new Map([...all].reverse().map((node) => [node.attributes.id, node] as const));
   const problems: string[] = [];
 
   for (const attr of ID_REF_ATTRS) {
     const missing = [
-      ...new Set(all.flatMap((node) => (node.attributes[attr] ?? '').split(/\s+/).filter((id) => id && !ids.has(id)))),
+      ...new Set(all.flatMap((node) => (node.attributes[attr] ?? '').split(/\s+/).filter((id) => id && !byId.has(id)))),
     ];
     if (missing.length === 0) continue;
     // JSON quoting escapes a quote, a backslash and control characters, so an id cannot close it early.
@@ -94,7 +95,7 @@ export const checkSvgA11y = (source: string): SvgA11yResult => {
   const title = root.children.filter(isElement).find((child) => child.name === 'title');
   const labelledText = (labelledBy ?? '')
     .split(/\s+/)
-    .map((id) => all.find((node) => node.attributes.id === id))
+    .map((id) => byId.get(id))
     .map((node) => (node ? textOf(node) : ''))
     .join('');
   const named = [label ?? '', title ? textOf(title) : '', labelledText].some((text) => text.trim() !== '');
