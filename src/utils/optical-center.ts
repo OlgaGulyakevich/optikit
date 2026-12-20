@@ -295,9 +295,10 @@ export const hasStrokes = (svg: string): boolean =>
 
 /**
  * A `<title>` or `<desc>` with its text, CDATA included. The text stops at the next tag, so an empty
- * `<title/>`, repeated thousands of times, does not read to the end of the file each time.
+ * `<title/>`, repeated thousands of times, does not read to the end of the file each time; a CDATA part
+ * cannot run past its own `]]>`, so many of them have one reading and not 2ⁿ.
  */
-const LABEL = /<(title|desc)\b[^<>]*>[^<]*(?:<!\[CDATA\[[\s\S]*?\]\]>[^<]*)*<\/\1>/gi;
+const LABEL = /<(title|desc)\b[^<>]*>[^<]*(?:<!\[CDATA\[(?:[^\]]|\](?!\]>))*\]\]>[^<]*)*<\/\1>/gi;
 
 /**
  * Wrap the icon's content in `<g transform="translate(x y)">`. svgo then bakes

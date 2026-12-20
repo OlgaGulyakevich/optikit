@@ -26,6 +26,11 @@ describe('a file made to hang the tool', () => {
     expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
   });
 
+  it('a <title> of many CDATA parts that does not end as one', () => {
+    const svg = `<svg ${NS} viewBox="0 0 24 24"><title>${'<![CDATA[a]]>'.repeat(20_000)}<b/></title></svg>`;
+    expect(timed(() => wrapInTranslate(svg, { x: 1, y: 1 }))).toBeLessThan(LIMIT_MS);
+  });
+
   it.each([['<img '], ['<img "'], ["<video '"]])('thousands of %s in HTML', (tag) => {
     expect(timed(() => elementsWithoutSize(tag.repeat(50_000)))).toBeLessThan(LIMIT_MS);
   });
