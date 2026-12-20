@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logger } from '../../core/logger.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { captureOutput } from '../../testing/capture-output.js';
 import { ogCommand } from './og.command.js';
 
 const svg = (body: string, box = '0 0 1200 630') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}">${body}</svg>`;
@@ -17,13 +17,10 @@ describe('og', () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'optikit-og-'));
     out = join(dir, 'out');
-    warnings = [];
-    for (const method of ['info', 'success'] as const) vi.spyOn(logger, method).mockImplementation(() => undefined);
-    vi.spyOn(logger, 'warn').mockImplementation((line) => void warnings.push(line));
+    ({ err: warnings } = captureOutput());
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
     await rm(dir, { recursive: true, force: true });
   });
 

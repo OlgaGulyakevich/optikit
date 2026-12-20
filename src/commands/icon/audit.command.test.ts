@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { captureOutput } from '../../testing/capture-output.js';
 import { renderAlpha } from '../../tools/sharp.tool.js';
 import { parseViewBox, sizeForRender } from '../../utils/optical-center.js';
 import { runAudit } from './audit.command.js';
@@ -42,15 +43,14 @@ const inkOutsideCanvas = async (svg: string): Promise<number> => {
 
 describe('icon audit --fix', () => {
   let dir: string;
+  let printed: string[];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'optikit-audit-'));
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    ({ out: printed } = captureOutput());
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -88,11 +88,10 @@ describe('icon audit --fix', () => {
     // Off-centre on its canvas (wedge), but it sits next to text by design.
     const input = join(dir, 'beside-text.svg');
     await writeFile(input, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 12" data-optical="none"><path d="M0 0L14 6L0 12Z"/></svg>');
-    const log = vi.mocked(console.log);
 
     await runAudit({ input, fix: true, out: join(dir, 'out') });
 
-    expect(log.mock.calls.flat().join("\n")).toMatch(/left as drawn on purpose \(none\)/);
+    expect(printed.join('\n')).toMatch(/left as drawn on purpose \(none\)/);
     await expect(readFile(join(dir, 'out', 'beside-text.svg'), 'utf8')).rejects.toThrow(/ENOENT/);
   });
 });

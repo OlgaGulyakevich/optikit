@@ -2,12 +2,14 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fileExists } from '../../core/file.service.js';
+import { captureOutput } from '../../testing/capture-output.js';
 import { placeholderCommand } from './placeholder.command.js';
 
 let root: string;
 let run = 0;
+let err: string[];
 
 /** A fresh, empty pair of folders for one test. */
 const folders = async () => {
@@ -35,11 +37,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => undefined);
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
+  ({ err } = captureOutput());
 });
 
 describe('optikit placeholder', () => {
@@ -125,14 +123,13 @@ describe('optikit placeholder', () => {
 
   it('names a broken file, keeps the good ones and fails at the end', async () => {
     const { input, out } = await folders();
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await writeFile(join(input, 'a-broken.webp'), 'not an image');
     await image(80, 80).webp().toFile(join(input, 'z-good.webp'));
 
     await expect(placeholderCommand.run({ input, out })).rejects.toThrow('1 of 2 file(s) failed');
 
     expect(Object.keys(await entries(out))).toEqual(['z-good.webp']);
-    expect(error.mock.calls.flat().join('\n')).toContain('a-broken.webp');
+    expect(err.join('\n')).toContain('a-broken.webp');
   });
 
   it('leaves a placeholders.json it did not write alone, and stops', async () => {
@@ -149,18 +146,16 @@ describe('optikit placeholder', () => {
 
   it('writes nothing when no image was found', async () => {
     const { input, out } = await folders();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await writeFile(join(input, 'notes.txt'), 'not an image');
 
     await placeholderCommand.run({ input, out });
 
     expect(await fileExists(join(out, 'placeholders.json'))).toBe(false);
-    expect(warn).toHaveBeenCalled();
+    expect(err.join('\n')).toContain('No ');
   });
 
   it('writes nothing when every image failed', async () => {
     const { input, out } = await folders();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await writeFile(join(input, 'broken.webp'), 'not an image');
 
     await expect(placeholderCommand.run({ input, out })).rejects.toThrow('1 of 1 file(s) failed');
