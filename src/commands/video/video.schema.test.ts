@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { posterSchema } from './video.schema.js';
+import { compressSchema, posterSchema } from './video.schema.js';
 
 describe('posterSchema placeholder flags', () => {
   it('is off by default: existing runs write no new file', () => {
@@ -31,5 +31,16 @@ describe('posterSchema placeholder flags', () => {
 
   it('allows --placeholder with --at', () => {
     expect(posterSchema.parse({ input: 'a', placeholder: true, at: '2.5' }).at).toBe(2.5);
+  });
+});
+
+describe('compressSchema --av1', () => {
+  it('is off by default: existing runs write one file', () => {
+    expect(compressSchema.parse({ input: 'a.mov' }).av1).toBe(false);
+  });
+
+  it.each([{ max: '8mb' }, { crf: '23' }])('does not go with %o, which sets another quality', (options) => {
+    const issue = compressSchema.safeParse({ input: 'a.mov', av1: true, ...options }).error?.issues[0];
+    expect(issue?.path).toEqual(['av1']);
   });
 });

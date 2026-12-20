@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dirname, relative } from 'node:path';
-import { buildImageJobs, buildOgJobs, commonBaseDir, toPosixPath } from './naming.js';
+import { buildImageJobs, buildOgJobs, buildWidthJobs, commonBaseDir, toPosixPath } from './naming.js';
 
 const opts = { inputBase: 'assets', outDir: 'optimized', quality: 80 };
 
@@ -69,6 +69,31 @@ describe('buildImageJobs', () => {
   });
 });
 
+describe('buildWidthJobs', () => {
+  const source = { width: 3000, height: 2000 };
+
+  it('plans one file per width, WebP and AVIF, with the height worked out', () => {
+    const jobs = buildWidthJobs('assets/trip/lake.jpg', source, [800, 1600], { ...opts, avif: true });
+
+    expect(jobs.map(({ output, resize }) => [output, resize])).toEqual([
+      ['optimized/trip/lake-800.webp', { width: 800, height: 533 }],
+      ['optimized/trip/lake-800.avif', { width: 800, height: 533 }],
+      ['optimized/trip/lake-1600.webp', { width: 1600, height: 1067 }],
+      ['optimized/trip/lake-1600.avif', { width: 1600, height: 1067 }],
+    ]);
+  });
+
+  it('stops at the source width', () => {
+    const jobs = buildWidthJobs('assets/lake.jpg', source, [1600, 4000], opts);
+
+    expect(jobs.map(({ output }) => output)).toEqual(['optimized/lake-1600.webp', 'optimized/lake-3000.webp']);
+  });
+
+  it('drops the @2x of the source: the width says what the file is', () => {
+    expect(buildWidthJobs('assets/hero@2x.png', source, [800], opts)[0]?.output).toBe('optimized/hero-800.webp');
+  });
+});
+
 describe('toPosixPath', () => {
   it('turns Windows separators into forward slashes', () => {
     expect(toPosixPath('C:\\Users\\Анна\\клипы (1)\\a.mp4', '\\')).toBe('C:/Users/Анна/клипы (1)/a.mp4');
@@ -120,7 +145,7 @@ describe('commonBaseDir', () => {
 
 describe('buildOgJobs', () => {
   it('makes a 1200×630 cover JPEG named *-og.jpg', () => {
-    expect(buildOgJobs(['assets/hero.png'], { inputBase: 'assets', outDir: 'og', quality: 80 })).toEqual([
+    expect(buildOgJobs(['assets/hero.png'], { inputBase: 'assets', outDir: 'og', quality: 80, size: { width: 1200, height: 630 } })).toEqual([
       {
         input: 'assets/hero.png',
         output: 'og/hero-og.jpg',
@@ -131,12 +156,17 @@ describe('buildOgJobs', () => {
     ]);
   });
 
-  it('mirrors structure and ignores non-raster inputs', () => {
-    const outputs = buildOgJobs(['pages/blog/post.jpg', 'pages/icon.svg'], {
+  it('mirrors structure, draws an SVG as PNG on white, and ignores the rest', () => {
+    const jobs = buildOgJobs(['pages/blog/post.jpg', 'pages/cover.svg', 'pages/clip.mp4'], {
       inputBase: 'pages',
       outDir: 'og',
       quality: 80,
-    }).map((job) => job.output);
-    expect(outputs).toEqual(['og/blog/post-og.jpg']);
+      size: { width: 1280, height: 640 },
+    });
+    expect(jobs.map(({ output, format, background }) => [output, format, background])).toEqual([
+      ['og/blog/post-og.jpg', 'jpeg', undefined],
+      ['og/cover-og.png', 'png', '#ffffff'],
+    ]);
+    expect(jobs[1]?.resize).toEqual({ width: 1280, height: 640, fit: 'cover' });
   });
 });

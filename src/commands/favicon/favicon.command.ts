@@ -46,10 +46,13 @@ const ARTWORK_SNIPPET = `navigator.mediaSession.metadata = new MediaMetadata({
   artwork: [{ src: '/${ARTWORK.name}', sizes: '512x512', type: 'image/png' }],
 });`;
 
-/** Build the `<head>` markup; includes the SVG icon only when one was produced. */
+/**
+ * Build the `<head>` markup; includes the SVG icon only when one was produced. The `.ico` states a
+ * real size: with `sizes="any"` Chrome downloads it as well as the SVG.
+ */
 const headSnippet = (hasSvg: boolean): string =>
   [
-    '<link rel="icon" href="/favicon.ico" sizes="any">',
+    '<link rel="icon" href="/favicon.ico" sizes="32x32">',
     ...(hasSvg ? ['<link rel="icon" href="/favicon.svg" type="image/svg+xml">'] : []),
     '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">',
     '<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">',

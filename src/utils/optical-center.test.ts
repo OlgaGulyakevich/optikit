@@ -252,6 +252,22 @@ describe('wrapInTranslate', () => {
       '<svg viewBox="0 0 24 24"><title>Play</title><g transform="translate(0.33 0)"><path d="M8 5v14l11-7z"/></g></svg>',
     );
   });
+
+  // Moved into the group, the title stops naming the icon for a screen reader.
+  it('keeps a <title> with a comment or an element inside it first', () => {
+    const svg = '<svg viewBox="0 0 9 9"><path d="M0 0"/><title>Play<!-- v2 --><tspan> it</tspan></title></svg>';
+    expect(wrapInTranslate(svg, { x: 1, y: 0 })).toBe(
+      '<svg viewBox="0 0 9 9"><title>Play<!--v2--><tspan> it</tspan></title><g transform="translate(1 0)"><path d="M0 0"/></g></svg>',
+    );
+  });
+
+  // Lifted out, the name of a layer would become the name of the whole icon.
+  it('leaves the <title> of an inner group where it is', () => {
+    const svg = '<svg viewBox="0 0 9 9"><g><title>Layer 1</title><path d="M0 0"/></g></svg>';
+    expect(wrapInTranslate(svg, { x: 1, y: 0 })).toBe(
+      '<svg viewBox="0 0 9 9"><g transform="translate(1 0)"><g><title>Layer 1</title><path d="M0 0"/></g></g></svg>',
+    );
+  });
 });
 
 // One pass through the real renderer: sharp (librsvg) is in-process and

@@ -3,9 +3,11 @@ import { basename, dirname, extname, relative } from 'node:path';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { describeInput } from '../../core/input.schema.js';
+import { failGate } from '../../core/defects.js';
 import { logger } from '../../core/logger.js';
 import { collectInputs } from '../../core/file.service.js';
 import { commonBaseDir } from '../../utils/naming.js';
+import { nextStep } from '../../utils/next-step.js';
 import { elementsWithoutSize, unsafeNameReason } from '../../utils/site-check.js';
 import { checkSvgA11y } from '../../utils/svg-a11y.js';
 import { MP4_FAMILY, checkFaststart, describeFailure } from '../video/read-atoms.js';
@@ -47,11 +49,12 @@ const checkFile = async (file: string, on: (kind: CheckKind) => boolean): Promis
   }
   if (on('faststart') && MP4_FAMILY.test(file)) {
     const { status, fileSize } = await checkFaststart(file);
-    if (!status.ok) add('faststart', `${describeFailure(status, fileSize)}. Fix: optikit video faststart`);
+    if (!status.ok) add('faststart', describeFailure(status, fileSize));
   }
   if (on('svg') && ext === '.svg') {
+    const source = await readFile(file, 'utf8');
     try {
-      const result = checkSvgA11y(await readFile(file, 'utf8'));
+      const result = checkSvgA11y(source);
       if (result.status === 'failed') result.problems.forEach((problem) => add('svg', problem));
     } catch {
       add('svg', 'not valid SVG: it does not parse');
@@ -95,7 +98,7 @@ export const siteCheckCommand: CliCommand = {
   register(program: Program): void {
     program
       .command('check <input...>')
-      .description('Check a folder the site serves for every defect optikit knows; writes nothing, exits 1 if any.')
+      .description('Check a folder the site serves for every defect optikit knows; writes nothing, exits 2 if any, 1 if it could not check.')
       .option('--skip <kinds>', `leave out these kinds: ${CHECK_KINDS.join(', ')} (comma-separated)`)
       .option('--json', 'print one JSON object (checked, defects) instead of lines')
       .action(async (input: string[], options: Record<string, unknown>) => {
@@ -111,26 +114,39 @@ export const siteCheckCommand: CliCommand = {
     const files = [...new Set(served.map(({ file }) => file))].sort();
     // Not a warning: a typo in a build script must not switch this guard off.
     if (files.length === 0) {
-      if (config.json) logger.info(JSON.stringify({ checked: 0, defects: [] }, null, 2));
+      if (config.json) logger.info(JSON.stringify({ checked: 0, defects: [], unread: [], next: [] }, null, 2));
       throw new Error(`No files found for "${describeInput(config.input)}", so nothing was checked.`);
     }
 
-    const defects = [
-      ...(on('name') ? folderDefects(served) : []),
-      ...(await Promise.all(files.map((file) => checkFile(file, on)))).flat(),
-    ];
+    // One unreadable file must not cost the report on the rest.
+    const unread: { file: string; message: string }[] = [];
+    const checked = await Promise.all(
+      files.map((file) =>
+        checkFile(file, on).catch((error: unknown) => {
+          unread.push({ file, message: error instanceof Error ? error.message : String(error) });
+          return [];
+        }),
+      ),
+    );
+    const defects = [...(on('name') ? folderDefects(served) : []), ...checked.flat()];
+    const read = files.length - unread.length;
+    const next = CHECK_KINDS.flatMap((kind) => {
+      const found = [...new Set(defects.filter((defect) => defect.kind === kind).map(({ file }) => file))];
+      return found.length > 0 ? [nextStep(kind, found)] : [];
+    });
 
     if (config.json) {
-      logger.info(JSON.stringify({ checked: files.length, defects }, null, 2));
+      logger.info(JSON.stringify({ checked: read, defects, unread, next }, null, 2));
     } else {
       defects.forEach((defect) => logger.error(`${defect.file}: ${defect.message}`));
+      unread.forEach(({ file, message }) => logger.error(`${file}: could not be read (${message})`));
     }
 
-    if (defects.length === 0) {
+    if (defects.length === 0 && unread.length === 0) {
       if (!config.json) logger.success(`${files.length} file(s) checked, no defects.`);
       return;
     }
-    // cli.ts turns this into `✖ …` plus exit code 1.
-    throw new Error(`${defects.length} defect(s) in ${files.length} file(s) checked (${countByKind(defects)}).`);
+    const kinds = defects.length > 0 ? ` (${countByKind(defects)})` : '';
+    failGate({ summary: `${defects.length} defect(s) in ${read} file(s) checked${kinds}.`, next, unread: unread.length });
   },
 };

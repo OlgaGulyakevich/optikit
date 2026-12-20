@@ -10,6 +10,8 @@ All commands take **one or more inputs** (files, directories or globs; an unquot
 optikit img ./assets --out ./public/img
 optikit img hero@2x.png --avif        # also emit AVIF variants
 optikit img photo.png --retina        # treat a plain image as @2x
+optikit img ./camera --max 2400       # longest side at most 2400 px
+optikit img hero.jpg --widths 800,1600,2400 --avif   # a file per width, and the srcset
 ```
 
 - Default output: **WebP** (quality 85); `--avif` adds AVIF alongside.
@@ -17,17 +19,26 @@ optikit img photo.png --retina        # treat a plain image as @2x
   - `*@2x.{png,jpg}` → 4-variant pack: `@1x` + `@2x` in the original format **and** WebP.
   - `*@1x.*` without a `@2x` sibling, or a plain file → WebP only.
   - `--retina` treats a plain image as `@2x` (downscale only, never upscaled).
+- **`--max <px>` caps the longest side**, so a 6720 px camera photo does not ship at 6720 px. A smaller image is not enlarged. With `--retina` it is the size of `@2x`, and `@1x` is half of it.
+- **`--widths <list>` writes a file per width** (`hero-800.webp`, `hero-1600.webp`) and prints the `srcset` for each format. Widths above the source are not made by enlarging: the source width takes their place. Of `hero.png` and `hero@2x.png` only the larger is taken, since the width replaces the density in the name. It does not go together with `--retina` or `--max`, which set the size another way.
+- **Which of the two:** a picture whose width follows the screen (a hero, a photo in an article) wants `--widths`; one that has the same size everywhere (an avatar, a logo) wants `--retina`. With `1x, 2x` the browser looks only at how sharp the screen is, so every phone takes the large file. Measured on one photo shown across a 390 px phone with a 3x screen: 330 KB of AVIF with `@1x/@2x`, 67 KB with `--widths 800,1600,2400` (Chrome 159; Safari 26.6 chooses the same way).
 - **`--quality` means one look across formats.** WebP and AVIF only share their numbers: at 85, AVIF came out up to 2.7x heavier than WebP on the samples. So the number is translated: 85 becomes AVIF quality 55, which looks the same and is about 30–45% lighter than the WebP next to it. The table comes from an SSIM match on sample photos, checked by eye.
 - **AVIF effort is 6 of 9**, the knee of the curve: 2–3% lighter on photos than sharp's default 4, while 7 and 9 add almost nothing for far more time. `--fast` keeps 4, for about half the run time.
-- Flags: `--out <dir>`, `--quality <1–100>`, `--avif`, `--fast`, `--retina`.
+- Flags: `--out <dir>`, `--quality <1–100>`, `--avif`, `--fast`, `--retina`, `--max <px>`, `--widths <list>`.
 
 ## `og`: Open Graph preview image
 
 ```bash
-optikit og cover.png            # → cover-og.jpg (1200×630)
+optikit og cover.png                     # → cover-og.jpg (1200×630)
+optikit og cover.svg                     # a drawn cover → cover-og.png
+optikit og cover.svg --size 1280x640     # the size GitHub wants
 ```
 
-- Output: **1200×630 JPEG**, `cover` crop, suffix `-og`. Flags: `--out`, `--quality` (default 80).
+- A photo (PNG, JPG) becomes a **1200×630 JPEG**, `cover` crop, suffix `-og`.
+- **An SVG becomes a PNG**, because JPEG smears the edges of type and flat colour. It is drawn without a browser, at the target size, on white where it is transparent: networks put a transparent preview on a ground of their own.
+- An SVG is taken only when it is named, as a file or by a pattern that says svg (`cover.svg`, `"covers/*.{svg,png}"`). In a folder it is skipped, so the icons beside your photos do not turn into previews.
+- ⚠ for what would come out different from the browser: anything from another file (an image, a symbol from a sprite, a style) and HTML in `<foreignObject>` are left out, live text is drawn with the fonts of this computer (turn it into paths to be sure). ⚠ also when the crop cuts a drawn cover.
+- Flags: `--size <WxH>` (default `1200x630`), `--quality` (JPEG, default 80), `--out`.
 
 ## `video convert`: any video → web mp4
 
@@ -46,12 +57,14 @@ optikit video convert clip.mov --preset desktop --mute
 optikit video compress hero.mp4                  # ≤1080p, web-tuned quality
 optikit video compress hero.mp4 --preset mobile  # ≤720p
 optikit video compress hero.mp4 --max 3mb        # hard size budget (2-pass)
+optikit video compress hero.mp4 --av1            # + hero.av1.mp4, lighter where it plays
 ```
 
 - Default: caps to **≤1080p** at a web-leaning quality (CRF 28).
 - `--max <size>` (e.g. `8mb`) targets a hard size budget via **2-pass** bitrate.
+- **`--av1` adds an AV1 file beside the H.264 one** and prints the `<source>` pair to paste, AV1 first. On seven clips it was 8 to 93% lighter at the same look, half the size or less on most camera footage ([the numbers](decisions/0006-av1-beside-h264.md)). Chrome and Firefox play it; a browser that cannot skips it and takes the H.264 file. Encoding takes 1.2 to 5 times as long, the page needs `<source>` elements in place of `src`, and an AV1 file that comes out no lighter is removed. It works at the default quality only, so not with `--crf` or `--max`, and needs an ffmpeg with `libsvtav1`.
 - Output is **faststart** (see below).
-- Flags: `--preset`, `--crf`, `--max <size>`, `--max-width <px>`, `--mute`, `--out`.
+- Flags: `--preset`, `--crf`, `--max <size>`, `--max-width <px>`, `--av1`, `--mute`, `--out`.
 
 > Real example: a 4K, 19 MB clip → **0.96 MB** (default) / **2.9 MB** (`--max 3mb`).
 
@@ -70,12 +83,12 @@ An mp4 has an index (the `moov` atom) that the player needs before the first fra
 ## `video check`: fail a build on a clip that isn't faststart
 
 ```bash
-optikit video check ./public/video     # ✓ per file, exit 1 if any fails
+optikit video check ./public/video     # ✓ per file, exit 2 if any fails
 ```
 
 - Reads only the atom headers (a few bytes per atom), so a large video costs nothing to check. Needs no ffmpeg.
-- Exits **non-zero** when a file has its index after the media data. Put it in CI or a pre-build step, and a clip that would spin on first play never ships.
-- Also exits non-zero when **nothing was found**: a typo in a build script must not switch the guard off.
+- Exits **2** when a file has its index after the media data, and prints the command that fixes those files. Put it in CI or a pre-build step, and a clip that would spin on first play never ships.
+- Exits **1** when it could not check: nothing was found (a typo in a build script must not switch the guard off), or a file could not be read. See [exit codes](#exit-codes).
 
 ## `video poster`: a still frame for `<video poster>`
 
@@ -136,14 +149,14 @@ optikit svg ./icons --keep-scripts          # keep interactive/animated SVGs int
 ## `svg check`: fail a build on an SVG a screen reader would skip
 
 ```bash
-optikit svg check ./src/icons                  # ✓ per file, exit 1 if any fails
+optikit svg check ./src/icons                  # ✓ per file, exit 2 if any fails
 optikit svg check ./public/art --require-name  # files placed as is must carry a name
 ```
 
 - Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name, unless the SVG is hidden with `aria-hidden="true"` (as Font Awesome writes its icons).
 - An SVG with no name of its own passes by default and is counted in a summary line: an icon set is usually named (`aria-label`) or hidden (`aria-hidden="true"`) where each icon is used. `--require-name` fails it, for SVGs that land on the page as they are.
 - An SVG with `aria-hidden="true"`, `role="presentation"` or `role="none"` is decorative and passes.
-- Also exits non-zero when **nothing was found**, like `video check`. Writes nothing.
+- Exits **1** when nothing was found or a file could not be read, like `video check`. Writes nothing.
 
 ## `favicon`: full favicon set from one image
 
@@ -181,11 +194,13 @@ video.addEventListener('play', () => {
 ```bash
 optikit font ./fonts/brand --out public/fonts                          # every glyph, as woff2
 optikit font ./fonts/brand --subset latin,cyrillic --out public/fonts  # only those characters
+optikit font Brand.ttf --subset latin --pin ROND=100,opsz=14           # two axes fixed at one value
 ```
 
 - For the font file a client or a designer sends (TTF, OTF, WOFF). A font from Google Fonts or Fontsource already comes as woff2 cut by script: leave it.
 - Measured on Inter (variable, 875 KB TTF): 339 KB as woff2 with every glyph, 123 KB with `--subset latin,cyrillic`. Manrope: 167 KB → 52 KB → 33 KB.
 - Subsets: `latin`, `latin-ext`, `cyrillic`, `cyrillic-ext`, `greek`, after the ones Google Fonts serves. Several go into one file. A variable font keeps its axes; its OpenType features (`calt`, `case`, stylistic sets) are kept.
+- **Axes of a variable font.** Every axis the file can move along costs weight, used or not. When two or more are left and the result is over 100 KB, the output says what each one costs, the heaviest first (with more than six, it only lists them). `--pin ROND=100,opsz=14` fixes an axis at one value and leaves the others variable. Measured on a brand font with three axes, `--subset latin`: 427 KB with all of them, 72 KB with two fixed. It is never done by default, because it changes how the letters look: fix an axis only when the design keeps it at one value. A value outside the axis, or an axis the font lacks, fails that font and names what it has. With `wght` fixed, `fonts.css` gets that one weight.
 - Writes `fonts.css` next to the fonts: one `@font-face` per file, with the family, weight (a range for a variable font) and style read from the font itself, `font-display: swap`, and the `unicode-range` of the subset. A later run into the same `--out` keeps the rules already there and replaces only those of the fonts it writes again, so fonts can arrive one at a time. A `fonts.css` that optikit did not write is left alone: the run stops before converting anything.
 - The font's copyright and licence text (`name` 0, 13, 14) are kept: the subsetter drops them by default.
 - ⚠ when the font marks itself as not embeddable (OS/2 `fsType`). optikit cannot read a licence; it says what the file says, and the font is still written.
@@ -261,9 +276,9 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 ## `check`: one pass over the folder your site serves
 
 ```bash
-optikit check public                 # ✖ per defect, exit 1 if any
+optikit check public                 # ✖ per defect, exit 2 if any
 optikit check dist --skip dims       # leave a kind out
-optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }] }
+optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }], unread: [{ file, message }], next: [string] }
 ```
 
 Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a matter of taste:
@@ -276,8 +291,19 @@ Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a
 | `dims` | an `<img>` or `<video>` in built HTML without `width` and `height`. Unless CSS sizes its box, the page jumps when it loads; when it does, `--skip dims` |
 
 - `node_modules` and dot folders are skipped. Point it at what the site serves (`public/`, `dist/`), not at the project root.
-- Exits non-zero when **nothing was found**, like `video check`.
+- Exits **1** when nothing was found or a file could not be read, like `video check`; the files it could read are still reported.
+- The last lines say what to do next for each kind found, with the command where there is one. File names in it are quoted for a POSIX shell.
 - `--json` prints the report on stdout and nothing else there; the exit code is the same. It is what a CI step, a hook or a coding agent reads.
+
+## Exit codes
+
+| Code | Meaning | Whose it is |
+| --- | --- | --- |
+| `0` | done, or checked and clean | |
+| `2` | `check`, `svg check` or `video check` read every file and found defects | the files: fix what is listed |
+| `1` | could not do it: a wrong flag, nothing found, a file that could not be read or processed | the setup, or the file named in the output |
+
+A run where some files have defects and one could not be read ends with `1`: a partial look is not a verdict. Any script that stops on a non-zero code works as it did before 0.13.0, when defects also ended with `1`.
 
 ## Presets (video resolution ceilings)
 
@@ -322,7 +348,7 @@ Any script → latin (Cyrillic, German `ä → ae` as in `stadt-zuerich.ch`, Cze
 ## What it doesn't do
 
 - It does not replace the framework's image component. Images that go through `next/image` or Astro's `<Image>` already get WebP, AVIF and `srcset`.
-- It writes files; the markup is yours. It makes `@1x` and `@2x`, not a ladder of widths for `srcset`.
+- It writes files; the markup is yours. `img --widths` prints the `srcset`, and `sizes` is yours to add, because it depends on the page's CSS.
 - No JPEG XL: it would need an external encoder, and wins only for old JPEGs without an original.
 - Video needs ffmpeg on the machine; images, SVG, favicons and `video check` do not.
 

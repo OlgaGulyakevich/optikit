@@ -1,6 +1,7 @@
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { SharpFormat, SharpJob } from '../tools/sharp.tool.js';
 import { avifQualityFor } from './avif-quality.js';
+import { targetSize, widthLadder, type Size } from './image-size.js';
 
 /** Where and how image jobs are produced. */
 export interface ImageNamingOptions {
@@ -16,6 +17,8 @@ export interface ImageNamingOptions {
   fast?: boolean;
   /** Treat plain (suffix-less) inputs as @2x and emit the full retina pack. */
   retina?: boolean;
+  /** Longest side of the largest output, in pixels. Never enlarges. */
+  maxSide?: number;
 }
 
 const RASTER = /\.(png|jpe?g)$/i;
@@ -36,7 +39,7 @@ const originalFormat = (ext: string): SharpFormat =>
   ext.toLowerCase() === '.png' ? 'png' : 'jpeg';
 
 /** Output path mirroring the input's location relative to `inputBase` under `outDir`. */
-const outPath = (input: string, fileName: string, opts: ImageNamingOptions): string =>
+const outPath = (input: string, fileName: string, opts: Pick<ImageNamingOptions, 'inputBase' | 'outDir'>): string =>
   join(opts.outDir, relative(opts.inputBase, dirname(input)), fileName);
 
 /** Build one job; `scale` is omitted for full-size outputs. */
@@ -51,7 +54,8 @@ const makeJob = (
     format === 'avif'
       ? { quality: avifQualityFor(opts.quality), effort: opts.fast ? AVIF_EFFORT_FAST : AVIF_EFFORT }
       : { quality: opts.quality };
-  const base = { input, output: outPath(input, fileName, opts), format, ...encoding };
+  const cap = opts.maxSide === undefined ? {} : { maxSide: opts.maxSide };
+  const base = { input, output: outPath(input, fileName, opts), format, ...encoding, ...cap };
   return scale === undefined ? base : { ...base, scale };
 };
 
@@ -131,31 +135,83 @@ export const buildImageJobs = (
   return jobs;
 };
 
-/** Options for og jobs — a subset of the image options (no retina/avif). */
-export type OgNamingOptions = Pick<ImageNamingOptions, 'inputBase' | 'outDir' | 'quality'>;
+/**
+ * Which photos to write at several widths. A width leaves no room for the density in the name, so
+ * of `hero.png` and `hero@2x.png`, one picture at two sizes, only the `@2x` is taken.
+ *
+ * @param nameOf - where a photo's files will go, without the width; web names are applied by then
+ * @throws Error when two photos would still get one name (`lake.png` and `lake.jpg`)
+ */
+export const pickForWidths = (
+  inputs: readonly string[],
+  nameOf: (input: string) => string,
+): { sources: string[]; skipped: { file: string; larger: string }[] } => {
+  const present = new Set(inputs);
+  const skipped: { file: string; larger: string }[] = [];
+  const taken = new Map<string, string>();
+  for (const input of inputs) {
+    const ext = extname(input);
+    const larger = `${input.slice(0, -ext.length).replace(/@1x$/, '')}@2x${ext}`;
+    if (present.has(larger)) {
+      skipped.push({ file: input, larger });
+      continue;
+    }
+    const name = nameOf(input);
+    const other = taken.get(name);
+    if (other !== undefined) {
+      throw new Error(`--widths would give ${other} and ${input} the same names. Rename one, or run them into different folders.`);
+    }
+    taken.set(name, input);
+  }
+  return { sources: [...taken.values()], skipped };
+};
 
-const OG_WIDTH = 1200;
-const OG_HEIGHT = 630;
+/** Name of a photo's files at several widths, before the width: the density leaves it. */
+export const widthStem = (input: string): string => basename(input, extname(input)).replace(/@[12]x$/, '');
 
 /**
- * Plan og-image jobs: each raster input → a 1200×630 `cover` JPEG named
- * `<name>-og.jpg`, mirroring the input structure under the out dir.
+ * Plan one photo at several widths: `photo-800.webp`, `photo-1600.webp`, and AVIF beside each when
+ * `opts.avif`. Never enlarges (see `widthLadder`). A density suffix leaves the name, because the
+ * width now says what the file is.
+ *
+ * @param source - the photo's own size, read by the caller
  */
-export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): SharpJob[] => {
-  const jobs: SharpJob[] = [];
-  for (const input of inputs) {
-    if (!RASTER.test(input)) continue;
-    const stem = basename(input, extname(input));
-    jobs.push({
-      input,
-      output: outPath(input, `${stem}-og.jpg`, opts),
-      format: 'jpeg',
-      quality: opts.quality,
-      resize: { width: OG_WIDTH, height: OG_HEIGHT, fit: 'cover' },
-    });
-  }
-  return jobs;
+export const buildWidthJobs = (
+  input: string,
+  source: Size,
+  widths: readonly number[],
+  opts: ImageNamingOptions,
+): (SharpJob & { resize: Size })[] => {
+  const core = widthStem(input);
+  const formats: SharpFormat[] = opts.avif ? ['webp', 'avif'] : ['webp'];
+
+  return widthLadder(widths, source.width).flatMap((width) =>
+    formats.map((format) => ({
+      ...makeJob(input, `${core}-${width}.${format}`, format, opts),
+      resize: { width, height: targetSize(source, { scale: width / source.width }).height },
+    })),
+  );
 };
+
+/** Options for og jobs — a subset of the image options (no retina/avif), and the size to cover. */
+export type OgNamingOptions = Pick<ImageNamingOptions, 'inputBase' | 'outDir' | 'quality'> & { size: Size };
+
+/**
+ * Plan og-image jobs, each a `cover` crop to `opts.size`, mirroring the input structure under the
+ * out dir. A photo becomes `<name>-og.jpg`. A drawn cover (SVG) becomes `<name>-og.png`: JPEG
+ * smears the edges of type and flat colour. It is put on white, because networks show a
+ * transparent preview on a ground of their own, often black.
+ */
+export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): SharpJob[] =>
+  inputs.flatMap((input): SharpJob[] => {
+    const stem = basename(input, extname(input));
+    const resize = { ...opts.size, fit: 'cover' } as const;
+    if (RASTER.test(input)) {
+      return [{ input, output: outPath(input, `${stem}-og.jpg`, opts), format: 'jpeg', quality: opts.quality, resize }];
+    }
+    if (extname(input).toLowerCase() !== '.svg') return [];
+    return [{ input, output: outPath(input, `${stem}-og.png`, opts), format: 'png', background: '#ffffff', resize }];
+  });
 
 /**
  * Longest common parent directory of `files` — the base for mirroring the input

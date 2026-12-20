@@ -3,6 +3,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, posix, resolve, win32 } from 'node:path';
+import { z } from 'zod';
 import type { Tool, ToolResult } from '../core/tool.js';
 
 /**
@@ -95,6 +96,8 @@ interface FfmpegBase {
 /** Quality mode: single-pass CRF (lower = better quality, larger file). */
 export interface CrfJob extends FfmpegBase {
   crf: number;
+  /** H.264 unless set. AV1 has a CRF scale of its own: see `AV1_CRF`. */
+  codec?: 'h264' | 'av1';
 }
 
 /** Target-size mode: two-pass at a fixed video bitrate (bits/s). */
@@ -112,7 +115,7 @@ export interface RemuxJob {
   copy: true;
 }
 
-/** One ffmpeg operation. Encoding jobs output web mp4 / H.264; a remux keeps the codecs. */
+/** One ffmpeg operation. Encoding jobs output web mp4 (H.264, or AV1 when asked); a remux keeps the codecs. */
 export type FfmpegJob = CrfJob | BitrateJob | RemuxJob;
 
 /**
@@ -149,18 +152,25 @@ const scaleArgs = (job: FfmpegBase): string[] => ['-vf', videoFilter(job.ceiling
 
 const audioArgs = (job: FfmpegBase): string[] => (job.mute ? ['-an'] : ['-c:a', 'aac']);
 
-/** CLI args for a single-pass (CRF) H.264 mp4 transcode. */
-const buildArgs = (job: CrfJob): string[] => [
+/**
+ * The AV1 quality that looks like H.264 at CRF 28, the default of `compress`. Measured on seven
+ * clips: at 45 VMAF was higher on five and 1 to 2 points lower on two, for 8 to 93% fewer bytes.
+ */
+export const AV1_CRF = 45;
+
+const AV1_ENCODER = 'libsvtav1';
+
+/** Encoder args. AV1 in 10 bits: no heavier, and smooth ground shows less banding. */
+const codecArgs = ({ codec, crf }: CrfJob): string[] =>
+  codec === 'av1'
+    ? ['-c:v', AV1_ENCODER, '-crf', String(crf), '-preset', '6', '-pix_fmt', 'yuv420p10le']
+    : ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'medium', '-pix_fmt', 'yuv420p'];
+
+/** CLI args for a single-pass (CRF) mp4 transcode. */
+export const buildArgs = (job: CrfJob): string[] => [
   '-y',
   ...inputArgs(job.input),
-  '-c:v',
-  'libx264',
-  '-crf',
-  String(job.crf),
-  '-preset',
-  'medium',
-  '-pix_fmt',
-  'yuv420p',
+  ...codecArgs(job),
   ...scaleArgs(job),
   ...audioArgs(job),
   ...FASTSTART,
@@ -228,32 +238,55 @@ const runTwoPass = async (job: BitrateJob): Promise<void> => {
   }
 };
 
-/** Probe a media file's duration in seconds (via ffprobe). Feeds bitrate math. */
-export const probeDuration = (input: string): Promise<number> =>
+/** Run ffmpeg or ffprobe for what it prints; rejects when it cannot start or exits with an error. */
+const readOutput = (name: 'ffmpeg' | 'ffprobe', args: string[]): Promise<string> =>
   new Promise((resolve, reject) => {
-    const proc = spawnMedia('ffprobe', [
-      '-v',
-      'error',
-      '-show_entries',
-      'format=duration',
-      '-of',
-      'default=noprint_wrappers=1:nokey=1',
-      ...inputArgs(input),
-    ]);
+    const proc = spawnMedia(name, args);
     let out = '';
     proc.stdout.on('data', (chunk: Buffer) => {
       out += chunk.toString();
     });
     proc.on('error', reject);
-    proc.on('close', (code) => {
-      const seconds = Number.parseFloat(out.trim());
-      if (code === 0 && Number.isFinite(seconds)) {
-        resolve(seconds);
-      } else {
-        reject(new Error(`ffprobe could not read duration for "${input}".`));
-      }
-    });
+    proc.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`${name} exited with code ${String(code)}`))));
   });
+
+/** Probe a media file's duration in seconds (via ffprobe). Feeds bitrate math. */
+export const probeDuration = async (input: string): Promise<number> => {
+  const failure = `ffprobe could not read duration for "${input}".`;
+  const out = await readOutput('ffprobe', [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', ...inputArgs(input),
+  ]).catch((cause: unknown) => {
+    throw cause instanceof Error && cause.message.includes('not found on PATH') ? cause : new Error(failure, { cause });
+  });
+  const seconds = Number.parseFloat(out.trim());
+  if (!Number.isFinite(seconds)) throw new Error(failure);
+  return seconds;
+};
+
+/** What a page has to say about an AV1 file: its level and whether it has sound. */
+const av1StreamsSchema = z.object({
+  streams: z.array(z.object({ codec_type: z.string(), level: z.number().optional() })),
+});
+
+/** Read the level and the presence of sound from an AV1 file this tool wrote. */
+export const probeAv1 = async (file: string): Promise<{ level: number; audio: boolean }> => {
+  const out = await readOutput('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,level', '-of', 'json', ...inputArgs(file)]);
+  const { streams } = av1StreamsSchema.parse(JSON.parse(out));
+  const level = streams.find(({ codec_type }) => codec_type === 'video')?.level;
+  if (level === undefined) throw new Error(`${file}: ffprobe found no video in it.`);
+  return { level, audio: streams.some(({ codec_type }) => codec_type === 'audio') };
+};
+
+/**
+ * Stop before any encoding when this ffmpeg was built without the AV1 encoder.
+ *
+ * @throws Error saying how to get it
+ */
+export const assertAv1Encoder = async (): Promise<void> => {
+  const encoders = await readOutput('ffmpeg', ['-hide_banner', '-encoders']);
+  if (encoders.includes(AV1_ENCODER)) return;
+  throw new Error(`this ffmpeg has no AV1 encoder (${AV1_ENCODER}). Install a build that has it, or run without --av1.`);
+};
 
 /**
  * Strategy implementation for video (ffmpeg → mp4/H.264). Runs in an external

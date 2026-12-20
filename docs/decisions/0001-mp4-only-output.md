@@ -1,7 +1,7 @@
 # 0001: Video output is always H.264 mp4, faststart
 
 ## Status
-Accepted
+Accepted. Its rejection of AV1 is replaced by [0006](0006-av1-beside-h264.md).
 
 ## Date
 2026-06-24 (faststart on every encode since 2026-10-03)

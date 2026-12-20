@@ -98,12 +98,12 @@ export class SvgoTool implements Tool<SvgoJob> {
   async run(job: SvgoJob): Promise<ToolResult> {
     const svg = await readFile(job.input, 'utf8');
     const strip = !job.keepScripts;
-    const source = job.opticalFix
-      ? writeOpticalMark(applyFixPlan(svg, job.opticalFix.plan), job.opticalFix.amount)
-      : svg;
 
     let data: string;
     try {
+      const source = job.opticalFix
+        ? writeOpticalMark(applyFixPlan(svg, job.opticalFix.plan), job.opticalFix.amount)
+        : svg;
       data = optimizeSvg(source, strip);
     } catch (cause) {
       throw new SvgParseError(job.input, cause);

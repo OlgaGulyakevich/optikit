@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Command } from 'commander';
 import { ZodError } from 'zod';
 import type { CliCommand } from './core/command.js';
+import { exitCodeOf } from './core/defects.js';
 import { contained, logger } from './core/logger.js';
 import { formatIssues } from './utils/format-issues.js';
 import { imgCommand } from './commands/img/img.command.js';
@@ -68,5 +69,5 @@ try {
   } else {
     logger.error(error instanceof Error ? error.message : String(error));
   }
-  process.exitCode = 1;
+  process.exitCode = exitCodeOf(error);
 }

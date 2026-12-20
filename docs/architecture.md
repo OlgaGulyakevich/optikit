@@ -33,7 +33,7 @@ optikit/
 │   │   │   ├── convert.command.ts
 │   │   │   ├── compress.command.ts
 │   │   │   ├── faststart.command.ts #  stream-copy remux, index to the front
-│   │   │   ├── check.command.ts    #   atom-order gate for CI (exit 1)
+│   │   │   ├── check.command.ts    #   atom-order gate for CI (exit 2)
 │   │   │   ├── poster.command.ts   #   score frames → best / candidates + sheet / --at; placeholders.json
 │   │   │   ├── read-atoms.ts       #   file → atom headers (IO adapter)
 │   │   │   ├── video.schema.ts     #   Zod (shared base + per-command)
@@ -58,6 +58,7 @@ optikit/
 │   │   ├── tool.ts                 #   contracts: Tool<Job>, ToolResult, Engine
 │   │   ├── tool.factory.ts         #   Factory: engine → Tool
 │   │   ├── command.ts              #   CliCommand contract
+│   │   ├── defects.ts              #   how a gate ends: 2 defects, 1 could not check
 │   │   ├── batch.ts                #   one failed file is named, the rest still run, exit 1 at the end
 │   │   ├── file.service.ts         #   input discovery (disk first, then glob), keep-smaller
 │   │   └── logger.ts               #   output + progress
@@ -65,6 +66,11 @@ optikit/
 │       ├── avif-quality.ts         #   WebP quality → the AVIF quality that looks the same
 │       ├── calc-bitrate.ts         #   size + duration → bitrate
 │       ├── naming.ts               #   @1x / @2x suffixes, output paths
+│       ├── next-step.ts            #   the command that fixes each kind of defect, names shell-quoted
+│       ├── av1-source.ts           #   the <source> pair for an AV1 file beside H.264
+│       ├── svg-drawable.ts         #   what librsvg leaves out of a drawn cover
+│       ├── image-size.ts           #   caps, width ladders, srcset
+│       ├── font-axes.ts            #   variable font axes: reading --pin, what each axis weighs
 │       ├── parse-size.ts           #   "200mb" → bytes
 │       ├── mp4-atoms.ts            #   top-level atom walk + faststart verdict
 │       ├── optical-center.ts       #   centre of mass, ink bounds, fix plan (translate / grow viewBox), verify, mark

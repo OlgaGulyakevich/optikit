@@ -18,7 +18,7 @@ export interface ToolResult {
   readonly notes?: readonly string[];
   /**
    * The engine changed the content in a way a size-based fallback must not
-   * undo — e.g. it removed executable markup. Callers that would otherwise
+   * undo — e.g. it removed executable markup or resized an image. Callers that would otherwise
    * restore the smaller original have to leave this output alone.
    */
   readonly preserveOutput?: boolean;

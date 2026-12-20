@@ -1,5 +1,8 @@
+import { optimize } from 'svgo';
+import type { XastChild, XastElement, XastRoot } from 'svgo';
+
 /**
- * Optical centring for icons — pure maths and SVG text helpers, no IO.
+ * Optical centring for icons — pure maths and SVG helpers, no IO.
  *
  * A browser centres a shape by its bounding box; the eye centres it by its
  * centre of mass — where the "ink" balances. For a filled shape that point is
@@ -216,7 +219,7 @@ export const verifyFix = (
 };
 
 /** The opening `<svg …>` tag — every helper below only touches the root. */
-const ROOT = /<svg\b[^>]*>/i;
+const ROOT = /<svg\b[^<>]*>/i; // not past the next `<`: thousands of unclosed `<svg ` must not each read to the end
 
 /**
  * Read the root `viewBox`, falling back to numeric `width`/`height`.
@@ -297,23 +300,25 @@ export const hasStrokes = (svg: string): boolean =>
  * Wrap the icon's content in `<g transform="translate(x y)">`. svgo then bakes
  * the translate into the path coordinates, so no `transform` is left behind.
  *
- * `<title>` and `<desc>` stay first under the root: moved into the group they
- * would stop naming the SVG for screen readers.
+ * The root's own `<title>` and `<desc>` stay first under it: moved into the group they
+ * would stop naming the SVG for screen readers. Those of inner groups stay where they are.
+ * Done on svgo's parsed tree, not on the text: a title can hold comments, CDATA and elements.
+ *
+ * @throws when the file is not well-formed SVG
  */
 export const wrapInTranslate = (svg: string, shift: Point): string => {
-  const root = ROOT.exec(svg);
-  const close = svg.lastIndexOf('</svg>');
-  if (!root || close === -1) return svg;
-
-  const start = root.index + root[0].length;
-  const body = svg.slice(start, close);
-  const labels = body.match(/<(title|desc)\b[^>]*>[\s\S]*?<\/\1>/gi) ?? [];
-  const content = labels.reduce((rest, label) => rest.replace(label, ''), body);
-
-  return (
-    svg.slice(0, start) +
-    labels.join('') +
-    `<g transform="translate(${shift.x} ${shift.y})">${content}</g>` +
-    svg.slice(close)
-  );
+  const isLabel = (node: XastChild) => node.type === 'element' && (node.name === 'title' || node.name === 'desc');
+  const wrap = (root: XastRoot) => {
+    const icon = root.children.find((node) => node.type === 'element');
+    if (icon === undefined) return null;
+    const group: XastElement = {
+      type: 'element',
+      name: 'g',
+      attributes: { transform: `translate(${shift.x} ${shift.y})` },
+      children: icon.children.filter((node) => !isLabel(node)),
+    };
+    icon.children = [...icon.children.filter(isLabel), group];
+    return null;
+  };
+  return optimize(svg, { plugins: [{ name: 'optikit-wrap', fn: wrap }] }).data;
 };

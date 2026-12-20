@@ -1,6 +1,6 @@
 {
   "name": "@gulyakevich/optikit",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Frontend CLI that covers what frameworks leave to you: video, posters, favicons, SVG, fonts, icons, images outside the image component. Catches defects before production. Runs in your terminal, in CI or through a coding agent.",
   "type": "module",
   "bin": {

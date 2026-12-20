@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const CLI = resolve(import.meta.dirname, 'cli.ts');
 
@@ -27,5 +29,29 @@ describe('commander errors', { timeout: 30_000 }, () => {
 
     expect(run.stderr).toContain('too many arguments');
     expect(run.stderr).not.toContain('\n::error::');
+  });
+});
+
+// The contract for CI, the plugin hook and agents (OLG-352), the same as motion-debug's.
+describe('exit codes of the gates', { timeout: 60_000 }, () => {
+  const exitOf = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', CLI, ...args], { encoding: 'utf8' }).status;
+  let dir: string;
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'optikit-exit-'));
+    await writeFile(join(dir, 'good.svg'), '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"/>');
+    await writeFile(join(dir, 'bad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" role="img"/>');
+  });
+
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it.each(['check', 'svg check'])('%s: 0 clean, 2 defects, 1 nothing to check or a bad flag', (command) => {
+    const words = command.split(' ');
+    expect(exitOf(...words, join(dir, 'good.svg'))).toBe(0);
+    expect(exitOf(...words, dir)).toBe(2);
+    expect(exitOf(...words, join(dir, 'typo'))).toBe(1);
+    expect(exitOf(...words, dir, '--no-such-flag')).toBe(1);
   });
 });

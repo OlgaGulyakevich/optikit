@@ -17,12 +17,16 @@ $ optikit check public
 
 ✖ public/logo.svg: aria-labelledby points to "#t", which is not in the file
 ✖ public/logo.svg: it has role="img" but no name: add a <title> or aria-label
-✖ public/video/hero.mp4: index (moov) at 384 KB of 387 KB, so the first play
-  waits for the end of the file. Fix: optikit video faststart
+✖ public/video/hero.mp4: index (moov) at 208 KB of 209 KB, so the first play
+  waits for the end of the file
 ✖ 3 defect(s) in 2 file(s) checked (faststart 1, svg 2).
+  Next, faststart: run this, then put each result in place of its source:
+    optikit video faststart 'public/video/hero.mp4' --out optimized
+  Next, svg: correct each file as its line says, then run:
+    optikit svg check 'public/logo.svg'
 ```
 
-It exits with 1, so a build stops here. Built to automate what I kept doing by hand on my own projects.
+It exits with 2, so a build stops here, and names the command that fixes each kind. Built to automate what I kept doing by hand on my own projects.
 
 [Why use it](#why-use-it) · [Quick start](#quick-start) · [What it catches](#what-it-catches) · [Commands](#commands) · [How it works](#how-it-works)
 
@@ -56,9 +60,9 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | Task | Next.js / Astro | optikit |
 | --- | --- | --- |
 | Images through the image component: WebP, AVIF, sizes, `srcset` | yes | `img` can, but you don't need it here |
-| Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, `@1x/@2x` |
+| Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, several widths or `@1x/@2x`, a cap on the size |
 | Loading placeholder | Next: a tiny blur for static imports | `placeholder`: an eighth-size image you can still recognise, for any image or video poster |
-| OG image from a photo | Next draws one from JSX code | `og`: crops the photo to 1200×630 |
+| OG image from a photo or an SVG | Next draws one from JSX code | `og`: 1200×630, or the size you name |
 | Favicon set | you supply each file, the framework adds the `<link>` tags | `favicon`: every size, `.ico`, manifest and an opaque iOS icon from one SVG |
 | Video: compress, convert | no | `video compress`, `video convert` |
 | Video that starts before it fully downloads | no | `video faststart` fixes it, `video check` fails the build |
@@ -159,20 +163,20 @@ Put the check into the build:
 
 | Command | What it does |
 | --- | --- |
-| `img` | PNG and JPG → WebP and AVIF, `@1x` and `@2x` |
-| `og` | a 1200×630 share image from a photo |
-| `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget |
+| `img` | PNG and JPG → WebP and AVIF; `--widths` with a ready `srcset`, `@1x` and `@2x`, or `--max` for the longest side |
+| `og` | a 1200×630 share image from a photo or an SVG cover, no browser needed; `--size 1280x640` for GitHub |
+| `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget, `--av1` for a second, lighter file |
 | `video faststart` | moves the index to the front, no re-encode |
-| `video check` | exit 1 on a clip that isn't faststart, or when nothing was found |
+| `video check` | exit 2 on a clip that isn't faststart, exit 1 when nothing was found |
 | `video poster` | the sharpest well-exposed frame, or six to choose from |
 | `placeholder` | tiny recognisable images and aspect ratios, as JSON |
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
-| `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
-| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `@font-face` rules written for you |
+| `svg check` | exit 2 on an `aria` reference that points nowhere, or a name without `role="img"` |
+| `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `--pin` fixes the axes you don't use, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
-| `check` | one pass over the folder your site serves: every defect above, exit 1 if any; `--json` for scripts and agents |
+| `check` | one pass over the folder your site serves: every defect above, exit 2 if any, and the command that fixes it; `--json` for scripts and agents |
 | `skill` | the instructions for your coding agent |
 
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
@@ -181,14 +185,14 @@ Every command writes to `--out` (default `optimized/`) and leaves the sources as
 
 ```bash
 optikit video compress hero.mov --max 8mb   # mp4 under 8 MB, plays at once
-optikit video check public/video            # exit 1 if a clip waits to load
+optikit video check public/video            # exit 2 if a clip waits to load
 optikit favicon logo.svg --out public       # every size, .ico, manifest
 optikit img ./assets --avif                 # WebP, AVIF, @1x and @2x
 optikit icon audit ./icons --fix            # icons centred by visual weight
 ```
 
 - Sources are never changed. Output mirrors the input inside `--out`, and a second run skips its own output.
-- Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
+- Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 2 when a check found defects and 1 when something could not be done.
 - No network, no shell: files are read and new ones written, ffmpeg gets its arguments as an array, SVG loses its scripts. Releases come from GitHub Actions with provenance and no npm token. More in [SECURITY.md](SECURITY.md).
 - TypeScript strict, five engines (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
 
@@ -196,7 +200,7 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 Ideas for later. None is promised.
 
-- **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
+- **`--json` for the commands that write files.** `check` has it; the others still print lines for people.
 
 If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.
 
