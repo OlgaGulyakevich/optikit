@@ -1,6 +1,6 @@
 import { relative } from 'node:path';
 import { z } from 'zod';
-import { toPosixPath } from './naming.js';
+import { toPosixPath } from './posix-path.js';
 
 /** One poster's entry in placeholders.json. */
 const placeholderSchema = z.object({

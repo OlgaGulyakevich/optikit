@@ -1,7 +1,8 @@
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { SharpFormat, SharpJob } from '../tools/sharp.tool.js';
 import { avifQualityFor } from './avif-quality.js';
 import { targetSize, widthLadder, type Size } from './image-size.js';
+import { toPosixPath } from './posix-path.js';
 
 /** Where and how image jobs are produced. */
 export interface ImageNamingOptions {
@@ -30,10 +31,6 @@ const WEBP = /\.webp$/i;
  */
 const AVIF_EFFORT = 6;
 const AVIF_EFFORT_FAST = 4;
-
-/** Forward slashes on every OS: glob patterns need them, and `commonBaseDir` splits on them. */
-export const toPosixPath = (path: string, separator: string = sep): string =>
-  separator === '/' ? path : path.split(separator).join('/');
 
 /** Sharp format that preserves the source raster format (png stays png, jpg → jpeg). */
 const originalFormat = (ext: string): SharpFormat =>

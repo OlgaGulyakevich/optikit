@@ -14,9 +14,9 @@ import {
   commonBaseDir,
   pickForWidths,
   preferOriginals,
-  toPosixPath,
   widthStem,
 } from '../../utils/naming.js';
+import { toPosixPath } from '../../utils/posix-path.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { imgSchema } from './img.schema.js';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dirname, relative } from 'node:path';
-import { buildImageJobs, buildOgJobs, buildWidthJobs, commonBaseDir, toPosixPath } from './naming.js';
+import { buildImageJobs, buildOgJobs, buildWidthJobs, commonBaseDir } from './naming.js';
 
 const opts = { inputBase: 'assets', outDir: 'optimized', quality: 80 };
 
@@ -91,16 +91,6 @@ describe('buildWidthJobs', () => {
 
   it('drops the @2x of the source: the width says what the file is', () => {
     expect(buildWidthJobs('assets/hero@2x.png', source, [800], opts)[0]?.output).toBe('optimized/hero-800.webp');
-  });
-});
-
-describe('toPosixPath', () => {
-  it('turns Windows separators into forward slashes', () => {
-    expect(toPosixPath('C:\\Users\\Анна\\клипы (1)\\a.mp4', '\\')).toBe('C:/Users/Анна/клипы (1)/a.mp4');
-  });
-
-  it('leaves a backslash in a POSIX name alone: there it is a character, not a separator', () => {
-    expect(toPosixPath('odd\\name.mp4', '/')).toBe('odd\\name.mp4');
   });
 });
 

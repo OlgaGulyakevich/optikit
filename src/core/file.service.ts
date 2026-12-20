@@ -1,7 +1,7 @@
 import { copyFile, lstat, mkdir, stat, unlink } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, normalize, parse, posix, relative, sep } from 'node:path';
 import { glob } from 'tinyglobby';
-import { toPosixPath } from '../utils/naming.js';
+import { toPosixPath } from '../utils/posix-path.js';
 
 /**
  * Filesystem helpers shared across tools. Path/name building lives in

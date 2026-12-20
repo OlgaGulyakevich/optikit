@@ -6,7 +6,8 @@ import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { describeShrink } from '../../utils/file-size.js';
 import { logger } from '../../core/logger.js';
 import { collectInputs, prepareOutput } from '../../core/file.service.js';
-import { commonBaseDir, toPosixPath } from '../../utils/naming.js';
+import { commonBaseDir } from '../../utils/naming.js';
+import { toPosixPath } from '../../utils/posix-path.js';
 import { assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import type { ResolvedVideo } from './resolve-preset.js';
 
