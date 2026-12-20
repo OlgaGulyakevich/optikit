@@ -57,12 +57,14 @@ optikit video convert clip.mov --preset desktop --mute
 optikit video compress hero.mp4                  # ≤1080p, web-tuned quality
 optikit video compress hero.mp4 --preset mobile  # ≤720p
 optikit video compress hero.mp4 --max 3mb        # hard size budget (2-pass)
+optikit video compress hero.mp4 --av1            # + hero.av1.mp4, lighter where it plays
 ```
 
 - Default: caps to **≤1080p** at a web-leaning quality (CRF 28).
 - `--max <size>` (e.g. `8mb`) targets a hard size budget via **2-pass** bitrate.
+- **`--av1` adds an AV1 file beside the H.264 one** and prints the `<source>` pair to paste, AV1 first. On seven clips it was 8 to 93% lighter at the same look, half the size or less on most camera footage ([the numbers](decisions/0006-av1-beside-h264.md)). Chrome and Firefox play it; a browser that cannot skips it and takes the H.264 file. Encoding takes 1.2 to 5 times as long, the page needs `<source>` elements in place of `src`, and an AV1 file that comes out no lighter is removed. It works at the default quality only, so not with `--crf` or `--max`, and needs an ffmpeg with `libsvtav1`.
 - Output is **faststart** (see below).
-- Flags: `--preset`, `--crf`, `--max <size>`, `--max-width <px>`, `--mute`, `--out`.
+- Flags: `--preset`, `--crf`, `--max <size>`, `--max-width <px>`, `--av1`, `--mute`, `--out`.
 
 > Real example: a 4K, 19 MB clip → **0.96 MB** (default) / **2.9 MB** (`--max 3mb`).
 

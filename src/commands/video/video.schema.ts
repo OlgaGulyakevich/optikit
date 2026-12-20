@@ -27,12 +27,19 @@ export const convertSchema = videoBaseSchema.extend({
 export type ConvertConfig = z.infer<typeof convertSchema>;
 
 /** `video compress` — shrink to web mp4 (CRF by default, or a `--max` budget). */
-export const compressSchema = videoBaseSchema.extend({
-  /** Quality knob (0–51; lower = better). Used when `--max` is absent. */
-  crf: z.coerce.number().int().min(0).max(51).optional(),
-  /** Hard size budget, e.g. "8mb" — triggers 2-pass bitrate mode. */
-  max: z.string().optional(),
-});
+export const compressSchema = videoBaseSchema
+  .extend({
+    /** Quality knob (0–51; lower = better). Used when `--max` is absent. */
+    crf: z.coerce.number().int().min(0).max(51).optional(),
+    /** Hard size budget, e.g. "8mb" — triggers 2-pass bitrate mode. */
+    max: z.string().optional(),
+    /** Also write an AV1 file beside the H.264 one. */
+    av1: z.boolean().default(false),
+  })
+  .refine((config) => !config.av1 || (config.max === undefined && config.crf === undefined), {
+    message: 'its quality is set to match the default, so it does not go with --max or --crf',
+    path: ['av1'],
+  });
 
 export type CompressConfig = z.infer<typeof compressSchema>;
 

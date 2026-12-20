@@ -29,9 +29,9 @@ export const targetSize = (
 export const widthLadder = (widths: readonly number[], sourceWidth: number): number[] =>
   [...new Set(widths.map((width) => Math.min(width, sourceWidth)))].sort((a, b) => a - b);
 
-/**
- * The value of a `srcset` attribute. Each part of a path is percent-encoded: in this attribute a
- * space ends the address.
- */
+/** A relative path as a URL: each part percent-encoded, the slashes kept. */
+export const encodePath = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
+
+/** The value of a `srcset` attribute, where a space would end the address. */
 export const srcsetOf = (files: readonly { path: string; width: number }[]): string =>
-  files.map(({ path, width }) => `${path.split('/').map(encodeURIComponent).join('/')} ${width}w`).join(', ');
+  files.map(({ path, width }) => `${encodePath(path)} ${width}w`).join(', ');

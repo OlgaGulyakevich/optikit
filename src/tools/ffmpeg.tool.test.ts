@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findOnPath, inputArgs } from './ffmpeg.tool.js';
+import { buildArgs, findOnPath, inputArgs } from './ffmpeg.tool.js';
 
 // ffmpeg reads a leading `scheme:` as a protocol (security scan 29.11.2026, F6): a folder named
 // `file:` made it read a file anywhere on the disk, `http:` would open a connection.
@@ -53,5 +53,19 @@ describe('findOnPath', () => {
 
   it('gives nothing when no absolute entry has it, rather than a bare name', () => {
     expect(findOnPath('ffprobe', { path: '.;tools', platform: 'win32', isFile: () => true })).toBeUndefined();
+  });
+});
+
+describe('buildArgs', () => {
+  const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
+
+  it('writes H.264 unless AV1 is asked for', () => {
+    const args = buildArgs({ input: 'a.mov', output: 'a.mp4', crf: 28 });
+    expect([after(args, '-c:v'), after(args, '-crf'), after(args, '-pix_fmt')]).toEqual(['libx264', '28', 'yuv420p']);
+  });
+
+  it('writes AV1 in 10 bits, with the index in front like every mp4', () => {
+    const args = buildArgs({ input: 'a.mov', output: 'a.av1.mp4', crf: 45, codec: 'av1' });
+    expect([after(args, '-c:v'), after(args, '-pix_fmt'), after(args, '-movflags')]).toEqual(['libsvtav1', 'yuv420p10le', '+faststart']);
   });
 });

@@ -64,7 +64,7 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | Loading placeholder | Next: a tiny blur for static imports | `placeholder`: an eighth-size image you can still recognise, for any image or video poster |
 | OG image from a photo or an SVG | Next draws one from JSX code | `og`: 1200×630, or the size you name |
 | Favicon set | you supply each file, the framework adds the `<link>` tags | `favicon`: every size, `.ico`, manifest and an opaque iOS icon from one SVG |
-| Video: compress, convert | no | `video compress`, `video convert` |
+| Video: compress, convert | no | `video compress`, `video convert`; `--av1` adds a lighter file for the browsers that play it |
 | Video that starts before it fully downloads | no | `video faststart` fixes it, `video check` fails the build |
 | Poster frame for `<video>` | no | `video poster`: the sharpest well-exposed frame, or a contact sheet to choose from |
 | Icons that look centred | no | `icon audit`, by centre of gravity |
@@ -200,7 +200,7 @@ optikit icon audit ./icons --fix            # icons centred by visual weight
 
 Ideas for later. None is promised.
 
-- **`og` from an SVG.** Today `og` crops a photo. A cover that is drawn still needs a browser to become a PNG.
+- **`--json` for the commands that write files.** `check` has it; the others still print lines for people.
 
 If an asset of yours isn't covered, [open an issue](https://github.com/OlgaGulyakevich/optikit/issues) and say which one.
 

@@ -27,6 +27,7 @@ export const transcodeVideos = async (
   resolved: ResolvedVideo,
   outDir: string,
   webNames: boolean,
+  onWritten?: (written: { input: string; output: string; size: number }) => Promise<void>,
 ): Promise<void> => {
   const base = commonBaseDir(files);
   if (webNames) assertNoWebNameCollisions(files, base);
@@ -50,6 +51,7 @@ export const transcodeVideos = async (
     await tool.run(job);
     const [before, after] = await Promise.all([stat(input), stat(output)]);
     logger.success(`${output} (${describeShrink(before.size, after.size)})`);
+    await onWritten?.({ input, output, size: after.size });
   });
   assertNoFailures(failed, files.length);
 };

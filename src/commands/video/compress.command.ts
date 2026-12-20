@@ -3,22 +3,52 @@ import { describeInput } from '../../core/input.schema.js';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import type { Command as Program } from 'commander';
 import type { FfmpegJob } from '../../tools/ffmpeg.tool.js';
-import { probeDuration } from '../../tools/ffmpeg.tool.js';
+import { AV1_CRF, assertAv1Encoder, probeAv1, probeDuration } from '../../tools/ffmpeg.tool.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
-import { describeShrink } from '../../utils/file-size.js';
+import { av1Codecs, av1Name, sourcePair } from '../../utils/av1-source.js';
+import { describeShrink, formatBytes } from '../../utils/file-size.js';
 import { createTool } from '../../core/tool.factory.js';
 import { logger } from '../../core/logger.js';
-import { prepareOutput } from '../../core/file.service.js';
-import { commonBaseDir } from '../../utils/naming.js';
+import { deleteFileIfExists, prepareOutput } from '../../core/file.service.js';
+import { commonBaseDir, toPosixPath } from '../../utils/naming.js';
 import { parseSize } from '../../utils/parse-size.js';
 import { calcVideoBitrate } from '../../utils/calc-bitrate.js';
-import { resolveVideoConfig } from './resolve-preset.js';
+import { resolveVideoConfig, type ResolvedVideo } from './resolve-preset.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { compressSchema } from './video.schema.js';
 import { collectVideos, transcodeVideos } from './transcode.js';
 
 /** Default web ceiling when neither a preset nor --max-width is given (1080p). */
 const WEB_MAX_SIDE = 1920;
+
+/**
+ * Write an AV1 copy beside a finished H.264 file and print the `<source>` pair. An AV1 file that is
+ * no lighter is taken away again: it would only add a second download to look after.
+ */
+const addAv1 = async (
+  { input, output, size }: { input: string; output: string; size: number },
+  resolved: ResolvedVideo,
+  outDir: string,
+): Promise<void> => {
+  const av1 = av1Name(output);
+  await prepareOutput(av1, outDir, input);
+  await createTool('ffmpeg').run({
+    input,
+    output: av1,
+    codec: 'av1',
+    crf: AV1_CRF,
+    mute: resolved.mute,
+    ...(resolved.ceiling === undefined ? {} : { ceiling: resolved.ceiling }),
+  });
+  const av1Size = (await stat(av1)).size;
+  if (av1Size >= size) {
+    await deleteFileIfExists(av1);
+    logger.info(`  AV1 came out no lighter (${formatBytes(av1Size)}), so the H.264 file stays alone.`);
+    return;
+  }
+  logger.success(`${av1} (AV1, ${describeShrink(size, av1Size)} than H.264)`);
+  logger.info(`  In the page, AV1 first:\n${sourcePair(toPosixPath(relative(outDir, output)), av1Codecs(await probeAv1(av1)))}`);
+};
 
 /** Run `compress`: CRF by default, or 2-pass to a hard size budget with `--max`. */
 export const runCompress = async (raw: unknown): Promise<void> => {
@@ -33,7 +63,14 @@ export const runCompress = async (raw: unknown): Promise<void> => {
 
   // Quality mode (default): single-pass CRF.
   if (config.max === undefined) {
-    await transcodeVideos(files, resolved, config.out, config.webNames);
+    if (config.av1) await assertAv1Encoder();
+    await transcodeVideos(
+      files,
+      resolved,
+      config.out,
+      config.webNames,
+      config.av1 ? (written) => addAv1(written, resolved, config.out) : undefined,
+    );
     logger.info(`Done: ${files.length} video(s) compressed to "${config.out}".`);
     return;
   }
@@ -80,6 +117,7 @@ export const registerCompress = (video: Program): void => {
     .option('--crf <n>', 'quality 0–51, lower = better (default: 28; ignored with --max)')
     .option('--max <size>', 'hard size budget, e.g. 8mb (2-pass bitrate)')
     .option('--max-width <px>', 'cap output width (overrides preset/default)')
+    .option('--av1', 'also write a lighter AV1 file beside the H.264 one, and print the <source> pair')
     .option('--mute', 'drop the audio track')
     .option(...WEB_NAMES_OPTION)
     .option('-o, --out <dir>', 'output directory (default: optimized)')
