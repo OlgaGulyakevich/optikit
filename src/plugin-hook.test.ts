@@ -8,7 +8,7 @@ const HOOK = resolve(import.meta.dirname, '../hooks/check-written.mjs');
 
 /** A stand-in for optikit: records the folder it ran in and its PATH, reports one defect. */
 const fakeOptikit = (mark: string) =>
-  `#!/bin/sh\nprintf '%s\\n%s\\n' "$(pwd)" "$PATH" > "${mark}"\necho '{"defects":[{"kind":"svg","message":"no name"}]}'\n`;
+  `#!/bin/sh\nprintf '%s\\n%s\\n' "$(pwd)" "$PATH" > "${mark}"\necho '{"defects":[{"kind":"svg","message":"no name"}],"next":["svg: correct the file"]}'\n`;
 
 const runHook = (project: string, path: string) =>
   spawnSync(process.execPath, [HOOK], {
@@ -50,6 +50,7 @@ describe.skipIf(process.platform === 'win32')('plugin hook', { timeout: 30_000 }
     const run = runHook(project, path);
 
     expect(run.status).toBe(2);
+    expect(run.stderr).toContain('Next, svg: correct the file');
     await expect(readFile(join(root, 'planted-ran'))).rejects.toThrow();
   });
 

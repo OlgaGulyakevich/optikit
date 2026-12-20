@@ -270,7 +270,7 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 ```bash
 optikit check public                 # ✖ per defect, exit 2 if any
 optikit check dist --skip dims       # leave a kind out
-optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }], unread: [{ file, message }] }
+optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }], unread: [{ file, message }], next: [string] }
 ```
 
 Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a matter of taste:

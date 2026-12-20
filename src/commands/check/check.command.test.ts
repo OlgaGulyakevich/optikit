@@ -42,7 +42,7 @@ const runJson = async (options: Record<string, unknown> = {}) => {
     () => 'passed',
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
-  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[]; unread: { file: string }[] };
+  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[]; unread: { file: string }[]; next: string[] };
   return { outcome, report };
 };
 
@@ -65,6 +65,7 @@ describe('check', () => {
       expect.stringMatching(/^Next, name: .*--web-names/),
       expect.stringMatching(/^Next, dims: .*width and height/),
     ]);
+    expect(report.next).toEqual(next.map((line) => line.replace('Next, ', '')));
   });
 
   it('leaves out the kinds named in --skip', async () => {
@@ -75,7 +76,7 @@ describe('check', () => {
   it('prints lines, not JSON, without --json', async () => {
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
     await expect(siteCheckCommand.run({ input: [site], skip: 'svg,name,dims' })).rejects.toThrow('1 defect(s)');
-    expect(error).toHaveBeenCalledWith(expect.stringMatching(/hero\.mp4: index \(moov\) at .* Fix: optikit video faststart$/));
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/hero\.mp4: index \(moov\) at .* waits for the end of the file$/));
   });
 
   // Code review of 0.12.0, finding 3: `..` matched the hidden-folder rule, and so did a folder

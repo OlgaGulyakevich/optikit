@@ -17,12 +17,16 @@ $ optikit check public
 
 ✖ public/logo.svg: aria-labelledby points to "#t", which is not in the file
 ✖ public/logo.svg: it has role="img" but no name: add a <title> or aria-label
-✖ public/video/hero.mp4: index (moov) at 384 KB of 387 KB, so the first play
-  waits for the end of the file. Fix: optikit video faststart
+✖ public/video/hero.mp4: index (moov) at 208 KB of 209 KB, so the first play
+  waits for the end of the file
 ✖ 3 defect(s) in 2 file(s) checked (faststart 1, svg 2).
+  Next, faststart: optikit video faststart 'public/video/hero.mp4'
+    --out optimized (then put each result in place of its source)
+  Next, svg: correct each file as its line says, then optikit svg check
+    'public/logo.svg'
 ```
 
-It exits with 2, so a build stops here. Built to automate what I kept doing by hand on my own projects.
+It exits with 2, so a build stops here, and names the command that fixes each kind. Built to automate what I kept doing by hand on my own projects.
 
 [Why use it](#why-use-it) · [Quick start](#quick-start) · [What it catches](#what-it-catches) · [Commands](#commands) · [How it works](#how-it-works)
 

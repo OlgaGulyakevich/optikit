@@ -49,7 +49,7 @@ const checkFile = async (file: string, on: (kind: CheckKind) => boolean): Promis
   }
   if (on('faststart') && MP4_FAMILY.test(file)) {
     const { status, fileSize } = await checkFaststart(file);
-    if (!status.ok) add('faststart', `${describeFailure(status, fileSize)}. Fix: optikit video faststart`);
+    if (!status.ok) add('faststart', describeFailure(status, fileSize));
   }
   if (on('svg') && ext === '.svg') {
     const source = await readFile(file, 'utf8');
@@ -114,7 +114,7 @@ export const siteCheckCommand: CliCommand = {
     const files = [...new Set(served.map(({ file }) => file))].sort();
     // Not a warning: a typo in a build script must not switch this guard off.
     if (files.length === 0) {
-      if (config.json) logger.info(JSON.stringify({ checked: 0, defects: [], unread: [] }, null, 2));
+      if (config.json) logger.info(JSON.stringify({ checked: 0, defects: [], unread: [], next: [] }, null, 2));
       throw new Error(`No files found for "${describeInput(config.input)}", so nothing was checked.`);
     }
 
@@ -130,9 +130,13 @@ export const siteCheckCommand: CliCommand = {
     );
     const defects = [...(on('name') ? folderDefects(served) : []), ...checked.flat()];
     const read = files.length - unread.length;
+    const next = CHECK_KINDS.flatMap((kind) => {
+      const found = [...new Set(defects.filter((defect) => defect.kind === kind).map(({ file }) => file))];
+      return found.length > 0 ? [nextStep(kind, found)] : [];
+    });
 
     if (config.json) {
-      logger.info(JSON.stringify({ checked: read, defects, unread }, null, 2));
+      logger.info(JSON.stringify({ checked: read, defects, unread, next }, null, 2));
     } else {
       defects.forEach((defect) => logger.error(`${defect.file}: ${defect.message}`));
       unread.forEach(({ file, message }) => logger.error(`${file}: could not be read (${message})`));
@@ -142,10 +146,6 @@ export const siteCheckCommand: CliCommand = {
       if (!config.json) logger.success(`${files.length} file(s) checked, no defects.`);
       return;
     }
-    const next = CHECK_KINDS.flatMap((kind) => {
-      const found = [...new Set(defects.filter((defect) => defect.kind === kind).map(({ file }) => file))];
-      return found.length > 0 ? [nextStep(kind, found)] : [];
-    });
     const kinds = defects.length > 0 ? ` (${countByKind(defects)})` : '';
     failGate({ summary: `${defects.length} defect(s) in ${read} file(s) checked${kinds}.`, next, unread: unread.length });
   },
