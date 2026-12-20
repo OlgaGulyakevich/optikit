@@ -75,12 +75,12 @@ An mp4 has an index (the `moov` atom) that the player needs before the first fra
 ## `video check`: fail a build on a clip that isn't faststart
 
 ```bash
-optikit video check ./public/video     # ✓ per file, exit 1 if any fails
+optikit video check ./public/video     # ✓ per file, exit 2 if any fails
 ```
 
 - Reads only the atom headers (a few bytes per atom), so a large video costs nothing to check. Needs no ffmpeg.
-- Exits **non-zero** when a file has its index after the media data. Put it in CI or a pre-build step, and a clip that would spin on first play never ships.
-- Also exits non-zero when **nothing was found**: a typo in a build script must not switch the guard off.
+- Exits **2** when a file has its index after the media data, and prints the command that fixes those files. Put it in CI or a pre-build step, and a clip that would spin on first play never ships.
+- Exits **1** when it could not check: nothing was found (a typo in a build script must not switch the guard off), or a file could not be read. See [exit codes](#exit-codes).
 
 ## `video poster`: a still frame for `<video poster>`
 
@@ -141,14 +141,14 @@ optikit svg ./icons --keep-scripts          # keep interactive/animated SVGs int
 ## `svg check`: fail a build on an SVG a screen reader would skip
 
 ```bash
-optikit svg check ./src/icons                  # ✓ per file, exit 1 if any fails
+optikit svg check ./src/icons                  # ✓ per file, exit 2 if any fails
 optikit svg check ./public/art --require-name  # files placed as is must carry a name
 ```
 
 - Fails what is wrong in the file however it is used: an `aria-labelledby` or `aria-describedby` that points to an id the file does not have, a name (`<title>`, `aria-label`) without `role="img"`, which some screen readers skip, and `role="img"` without a name, unless the SVG is hidden with `aria-hidden="true"` (as Font Awesome writes its icons).
 - An SVG with no name of its own passes by default and is counted in a summary line: an icon set is usually named (`aria-label`) or hidden (`aria-hidden="true"`) where each icon is used. `--require-name` fails it, for SVGs that land on the page as they are.
 - An SVG with `aria-hidden="true"`, `role="presentation"` or `role="none"` is decorative and passes.
-- Also exits non-zero when **nothing was found**, like `video check`. Writes nothing.
+- Exits **1** when nothing was found or a file could not be read, like `video check`. Writes nothing.
 
 ## `favicon`: full favicon set from one image
 
@@ -268,9 +268,9 @@ A browser centres an icon's **bounding box**; the eye centres its **ink**. A pla
 ## `check`: one pass over the folder your site serves
 
 ```bash
-optikit check public                 # ✖ per defect, exit 1 if any
+optikit check public                 # ✖ per defect, exit 2 if any
 optikit check dist --skip dims       # leave a kind out
-optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }] }
+optikit check public --json          # one JSON object: { checked, defects: [{ file, kind, message }], unread: [{ file, message }] }
 ```
 
 Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a matter of taste:
@@ -283,8 +283,19 @@ Report only: it writes nothing. Four kinds, each a defect a visitor meets, not a
 | `dims` | an `<img>` or `<video>` in built HTML without `width` and `height`. Unless CSS sizes its box, the page jumps when it loads; when it does, `--skip dims` |
 
 - `node_modules` and dot folders are skipped. Point it at what the site serves (`public/`, `dist/`), not at the project root.
-- Exits non-zero when **nothing was found**, like `video check`.
+- Exits **1** when nothing was found or a file could not be read, like `video check`; the files it could read are still reported.
+- The last lines say what to do next for each kind found, with the command where there is one. File names in it are quoted for a POSIX shell.
 - `--json` prints the report on stdout and nothing else there; the exit code is the same. It is what a CI step, a hook or a coding agent reads.
+
+## Exit codes
+
+| Code | Meaning | Whose it is |
+| --- | --- | --- |
+| `0` | done, or checked and clean | |
+| `2` | `check`, `svg check` or `video check` read every file and found defects | the files: fix what is listed |
+| `1` | could not do it: a wrong flag, nothing found, a file that could not be read or processed | the setup, or the file named in the output |
+
+A run where some files have defects and one could not be read ends with `1`: a partial look is not a verdict. Any script that stops on a non-zero code works as it did before 0.13.0, when defects also ended with `1`.
 
 ## Presets (video resolution ceilings)
 

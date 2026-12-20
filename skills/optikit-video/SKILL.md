@@ -50,7 +50,7 @@ When a site has video, put the check in front of the build, so a clip that waits
 { "scripts": { "build": "optikit video check public/video && <the build command already there>" } }
 ```
 
-Put it in `build` itself, not in a `prebuild` script: pnpm and Yarn 2+ do not run `pre` scripts, and the check would silently never run. It reads only the atom headers, so it costs nothing and needs no ffmpeg. It exits 1 for a clip without faststart and also when it finds nothing to check, so a mistyped path fails instead of passing. The fix for a failed clip is `optikit video faststart <file>`.
+Put it in `build` itself, not in a `prebuild` script: pnpm and Yarn 2+ do not run `pre` scripts, and the check would silently never run. It reads only the atom headers, so it costs nothing and needs no ffmpeg. It exits 2 for a clip without faststart, with the command that fixes it on the last line, and 1 when it finds nothing to check, so a mistyped path fails instead of passing.
 
 ## 5. The markup is yours
 

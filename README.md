@@ -22,7 +22,7 @@ $ optikit check public
 ✖ 3 defect(s) in 2 file(s) checked (faststart 1, svg 2).
 ```
 
-It exits with 1, so a build stops here. Built to automate what I kept doing by hand on my own projects.
+It exits with 2, so a build stops here. Built to automate what I kept doing by hand on my own projects.
 
 [Why use it](#why-use-it) · [Quick start](#quick-start) · [What it catches](#what-it-catches) · [Commands](#commands) · [How it works](#how-it-works)
 
@@ -163,16 +163,16 @@ Put the check into the build:
 | `og` | a 1200×630 share image from a photo |
 | `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget |
 | `video faststart` | moves the index to the front, no re-encode |
-| `video check` | exit 1 on a clip that isn't faststart, or when nothing was found |
+| `video check` | exit 2 on a clip that isn't faststart, exit 1 when nothing was found |
 | `video poster` | the sharpest well-exposed frame, or six to choose from |
 | `placeholder` | tiny recognisable images and aspect ratios, as JSON |
 | `favicon` | the full set from one SVG, with an opaque iOS icon |
 | `svg` | smaller SVG, scripts removed |
-| `svg check` | exit 1 on an `aria` reference that points nowhere, or a name without `role="img"` |
+| `svg check` | exit 2 on an `aria` reference that points nowhere, or a name without `role="img"` |
 | `font` | TTF and OTF → woff2, `--subset latin,cyrillic` keeps only those characters, `--pin` fixes the axes you don't use, `@font-face` rules written for you |
 | `trim` | crops transparent padding |
 | `icon audit` | finds icons that look off-centre; `--fix` corrects them |
-| `check` | one pass over the folder your site serves: every defect above, exit 1 if any; `--json` for scripts and agents |
+| `check` | one pass over the folder your site serves: every defect above, exit 2 if any, and the command that fixes it; `--json` for scripts and agents |
 | `skill` | the instructions for your coding agent |
 
 Every command writes to `--out` (default `optimized/`) and leaves the sources as they are; `--web-names` makes file names safe for a URL. Flags, defaults and the reasons behind them: **[docs/commands.md](docs/commands.md)**.
@@ -181,14 +181,14 @@ Every command writes to `--out` (default `optimized/`) and leaves the sources as
 
 ```bash
 optikit video compress hero.mov --max 8mb   # mp4 under 8 MB, plays at once
-optikit video check public/video            # exit 1 if a clip waits to load
+optikit video check public/video            # exit 2 if a clip waits to load
 optikit favicon logo.svg --out public       # every size, .ico, manifest
 optikit img ./assets --avif                 # WebP, AVIF, @1x and @2x
 optikit icon audit ./icons --fix            # icons centred by visual weight
 ```
 
 - Sources are never changed. Output mirrors the input inside `--out`, and a second run skips its own output.
-- Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 1 whenever something failed.
+- Every command checks what it wrote: a faststart file is read back, a fixed icon is measured again, and a broken file is named while the rest are still written. The exit code is 2 when a check found defects and 1 when something could not be done.
 - No network, no shell: files are read and new ones written, ffmpeg gets its arguments as an array, SVG loses its scripts. Releases come from GitHub Actions with provenance and no npm token. More in [SECURITY.md](SECURITY.md).
 - TypeScript strict, five engines (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz) behind one `Tool<Job>` contract, Zod at the argv boundary, Vitest, CI on Ubuntu and Windows. More in [docs/architecture.md](docs/architecture.md), and the choices behind it in [docs/decisions](docs/decisions/).
 

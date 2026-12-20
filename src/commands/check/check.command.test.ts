@@ -42,7 +42,7 @@ const runJson = async (options: Record<string, unknown> = {}) => {
     () => 'passed',
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
-  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[] };
+  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[]; unread: { file: string }[] };
   return { outcome, report };
 };
 
@@ -57,7 +57,14 @@ describe('check', () => {
       ['/logo.svg', 'svg'],
       ['/video/hero.mp4', 'faststart'],
     ]);
-    expect(outcome).toBe('4 defect(s) in 5 file(s) checked (faststart 1, svg 1, name 1, dims 1).');
+    const [summary, ...next] = outcome.split('\n');
+    expect(summary).toBe('4 defect(s) in 5 file(s) checked (faststart 1, svg 1, name 1, dims 1).');
+    expect(next.map((line) => line.replaceAll(site, ''))).toEqual([
+      "Next, faststart: optikit video faststart '/video/hero.mp4' --out optimized (then put each result in place of its source)",
+      "Next, svg: correct each file as its line says, then optikit svg check '/logo.svg'",
+      expect.stringMatching(/^Next, name: .*--web-names/),
+      expect.stringMatching(/^Next, dims: .*width and height/),
+    ]);
   });
 
   it('leaves out the kinds named in --skip', async () => {
@@ -102,6 +109,21 @@ describe('check', () => {
     await rm(root, { recursive: true, force: true });
 
     expect(report.defects.map((d) => [d.file.replace(root, ''), d.kind])).toEqual([['/my images/', 'name']]);
+  });
+
+  // A locked file used to be reported as "not valid SVG", which it is not.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names a file it could not read, and still reports the rest', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'optikit-check-locked-'));
+    await writeFile(join(root, 'bad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" role="img"/>');
+    await writeFile(join(root, 'locked.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>', { mode: 0o000 });
+
+    const { report, outcome } = await runJson({ input: [root] });
+    await rm(root, { recursive: true, force: true });
+
+    expect(report.checked).toBe(1);
+    expect(report.defects.map(({ file }) => file.replace(root, ''))).toEqual(['/bad.svg']);
+    expect(report.unread.map(({ file }) => file.replace(root, ''))).toEqual(['/locked.svg']);
+    expect(outcome).toContain('1 file(s) could not be read, so the check is not complete');
   });
 
   it('fails when it finds nothing to check, so a typo in a build script does not switch it off', async () => {
