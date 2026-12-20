@@ -25,6 +25,9 @@ const CSS_FILE = 'fonts.css';
 /** Below this a font is light enough: not worth a pass per axis to say where its weight sits. */
 const AXES_WORTH_NAMING = 100_000;
 
+/** Weighing costs a pass of the subsetter per axis, seconds each: past this many, only name them. */
+const MAX_WEIGHED_AXES = 6;
+
 /** `font` — TTF/OTF/WOFF → woff2, optionally cut to character subsets, with `@font-face` rules. */
 export const fontCommand: CliCommand = {
   name: 'font',
@@ -92,7 +95,8 @@ export const fontCommand: CliCommand = {
       if (config.pin !== undefined && !variable) logger.warn(`${input}: not a variable font, so --pin changes nothing in it.`);
       const freeAxes = info.axes.filter(({ tag }) => pins?.[tag] === undefined);
       if (freeAxes.length > 1 && after.size > AXES_WORTH_NAMING) {
-        logger.info(`  ${axesNote(freeAxes, await axisSavings(job, freeAxes, after.size))}`);
+        const savings = freeAxes.length > MAX_WEIGHED_AXES ? undefined : await axisSavings(job, freeAxes, after.size);
+        logger.info(`  ${axesNote(freeAxes, savings)}`);
       }
       if (info.embedding === 'restricted') {
         logger.warn(`${input}: the font marks itself as not embeddable (OS/2 fsType). Check that its licence allows web use before it ships.`);

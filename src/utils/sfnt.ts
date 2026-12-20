@@ -68,18 +68,30 @@ const nameOf = (table: DataView | undefined, id: number): string | undefined => 
   return (found.find((f) => f.platform === 3) ?? found[0])?.text.replace(CONTROL, '').trim() || undefined;
 };
 
-/** The axes of a variable font, as its `fvar` table lists them. */
+/** An axis record is at least this long, and no real font comes near this many axes. */
+const AXIS_RECORD = 20;
+const MAX_AXES = 64;
+const PRINTABLE_TAG = /^[\x20-\x7e]{4}$/;
+
+/**
+ * The axes of a variable font, as its `fvar` table lists them. The table comes from whoever made
+ * the file: a record size of zero would read one axis thousands of times, and each axis can cost a
+ * pass of the subsetter, so sizes, count, tags and repeats are checked here.
+ */
 const axesOf = (fvar: DataView | undefined): FontAxis[] => {
   if (!fvar || fvar.byteLength < 16) return [];
   const axesOffset = fvar.getUint16(4);
   const axisCount = fvar.getUint16(8);
   const axisSize = fvar.getUint16(10);
+  if (axisSize < AXIS_RECORD) return [];
   const axes: FontAxis[] = [];
-  for (let i = 0; i < axisCount; i += 1) {
+  for (let i = 0; i < Math.min(axisCount, MAX_AXES); i += 1) {
     const at = axesOffset + i * axisSize;
     if (at + 16 > fvar.byteLength) break;
     const fixed = (offset: number) => fvar.getInt32(at + offset) / 65536; // 16.16 fixed point
-    axes.push({ tag: tagAt(fvar, at), min: fixed(4), default: fixed(8), max: fixed(12) });
+    const tag = tagAt(fvar, at);
+    if (!PRINTABLE_TAG.test(tag) || axes.some((axis) => axis.tag === tag)) continue;
+    axes.push({ tag, min: fixed(4), default: fixed(8), max: fixed(12) });
   }
   return axes;
 };

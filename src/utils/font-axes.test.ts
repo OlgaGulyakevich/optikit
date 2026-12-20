@@ -42,4 +42,16 @@ describe('axesNote', () => {
         'If the design keeps one at a single value, fix it: --pin ROND=50',
     );
   });
+
+  it('still names the axes when there were too many to weigh', () => {
+    expect(axesNote(AXES)).toBe(
+      'axes: opsz 9–32, wght 100–900, ROND 0–100. Each adds weight. If the design keeps one at a single value, fix it: --pin opsz=14',
+    );
+  });
+
+  // The line is a command to copy, and the tag was chosen by whoever made the font.
+  it('suggests only an axis whose tag --pin can read', () => {
+    const odd = [{ tag: '$(a)', min: 0, default: 1, max: 2 }, { tag: 'wght', min: 100, default: 400, max: 900 }];
+    expect(axesNote(odd, { '$(a)': 9000, wght: 1000 })).toContain('--pin wght=400');
+  });
 });
