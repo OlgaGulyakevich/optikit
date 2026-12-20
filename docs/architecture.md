@@ -1,6 +1,6 @@
 # optikit architecture
 
-A CLI utility for optimizing web assets (images, video, OG images, favicons, SVG) and optically centring icons, for front-end workflows. Built in TypeScript (`strict`), ESM-only, distributed as an npm package with an `optikit` bin command.
+A CLI utility for optimizing web assets (images, video, OG images, favicons, SVG, fonts), checking a folder before it ships, and optically centring icons. Built in TypeScript (`strict`), ESM-only, distributed as an npm package with an `optikit` bin command.
 
 ## Overview
 
@@ -11,11 +11,11 @@ cli → commands → tools → core / utils
 ```
 
 - **cli**: the entry point: parses arguments and registers commands.
-- **commands**: one task per command (`img`, `og`, `video`, `svg`, `favicon`, `trim`, `placeholder`, `icon`), including presets and input validation.
+- **commands**: one task per command (`img`, `og`, `video`, `svg`, `favicon`, `trim`, `placeholder`, `font`, `icon`, `check`, `skill`), including presets and input validation.
 - **tools**: the engines that actually do the work (sharp, ffmpeg, svgo, png-to-ico, HarfBuzz through subset-font), hidden behind a single interface.
 - **core / utils**: shared contracts, services, and pure helper functions.
 
-Extensibility is the design goal: **adding a new engine means adding one new strategy in `src/tools/`**, and the core never changes. A command that reuses an existing engine is even cheaper: `trim`, for example, just adds a `SharpJob.trim` option plus a command folder; `icon audit` adds `SvgoJob.opticalFix` and reuses sharp to rasterize.
+Extensibility is the design goal: **a new engine is one new strategy in `src/tools/`**, plus its name, its job type and its line in the factory. Once the name is there, the project does not compile until the other two are. A command that reuses an existing engine is even cheaper: `trim`, for example, just adds a `SharpJob.trim` option plus a command folder; `icon audit` adds `SvgoJob.opticalFix` and reuses sharp to rasterize.
 
 ## Folder structure
 
@@ -41,13 +41,16 @@ optikit/
 │   │   │   ├── resolve-preset.ts   #   preset + flags → config
 │   │   │   └── transcode.ts        #   shared ffmpeg job runner
 │   │   ├── favicon/
-│   │   ├── svg/
+│   │   ├── svg/                    #   optimize; check: accessible names (exit 2)
 │   │   ├── trim/                   #   trim transparent padding (reuses sharp)
 │   │   ├── placeholder/            #   images → placeholders.json; placeholder-file.ts is shared with video poster
-│   │   └── icon/
-│   │       ├── icon.command.ts     #   parent: registers audit
-│   │       ├── audit.command.ts    #   measure → verdict → (--fix) svgo translate → re-measure
-│   │       └── measure.ts          #   SVG file → render on a padded canvas → ink centre + bounds + mark
+│   │   ├── font/                   #   subset by language, pin variable axes, @font-face to paste
+│   │   ├── icon/
+│   │   │   ├── icon.command.ts     #   parent: registers audit
+│   │   │   ├── audit.command.ts    #   measure → verdict → (--fix) svgo translate → re-measure
+│   │   │   └── measure.ts          #   SVG file → render on a padded canvas → ink centre + bounds + mark
+│   │   ├── check/                  #   every defect in a served folder; --json for scripts and the plugin hook
+│   │   └── skill/                  #   agent skills: list, print, --install
 │   ├── tools/                      # ── Strategy layer (engines)
 │   │   ├── sharp.tool.ts           #   implements Tool<SharpJob>
 │   │   ├── ffmpeg.tool.ts          #   implements Tool<FfmpegJob> (spawn + ffprobe inside)
@@ -66,6 +69,7 @@ optikit/
 │       ├── avif-quality.ts         #   WebP quality → the AVIF quality that looks the same
 │       ├── calc-bitrate.ts         #   size + duration → bitrate
 │       ├── naming.ts               #   @1x / @2x suffixes, output paths
+│       ├── posix-path.ts           #   forward slashes on every OS
 │       ├── next-step.ts            #   the command that fixes each kind of defect, names shell-quoted
 │       ├── av1-source.ts           #   the <source> pair for an AV1 file beside H.264
 │       ├── svg-drawable.ts         #   what librsvg leaves out of a drawn cover
@@ -79,6 +83,10 @@ optikit/
 │       ├── format-issues.ts        #   Zod issues → "--flag: message" lines
 │       ├── icon-background.ts      #   plate colour for an icon that must be opaque
 │       ├── placeholder.ts          #   placeholders.json: entry shape, keys, merge
+│       ├── site-check.ts           #   unsafe file names, tags without width and height
+│       ├── svg-a11y.ts             #   does an SVG have a name, or say it is decorative
+│       ├── unicode-subsets.ts      #   language → unicode-range
+│       ├── …                       #   font and file-size helpers
 │       └── *.test.ts               #   tests co-located (Vitest)
 ├── package.json
 ├── tsconfig.json
@@ -90,7 +98,7 @@ optikit/
 | Pattern | Where | How |
 | --- | --- | --- |
 | **Strategy** | `src/tools/*` | `Tool<Job>`: sharp / ffmpeg / svgo / ico / harfbuzz are interchangeable engines. A new tool is a new file. |
-| **Factory** | `core/tool.factory.ts` | Maps `engine → Tool` via a registry. |
+| **Factory** | `core/tool.factory.ts` | Maps `engine → Tool` via a registry that keeps the job type: `createTool('sharp')` is a `Tool<SharpJob>`. |
 | **Command** | `src/commands/*` | `CliCommand` + presets = a task with its settings. |
 | **Generics** | `Tool<Job>`, `z.infer<typeof schema>` | Type-safe config per tool, derived from the validation schema. |
 
@@ -106,6 +114,8 @@ export type Engine = 'sharp' | 'ffmpeg' | 'svgo' | 'ico' | 'harfbuzz';
 
 export interface ToolResult {
   readonly outputs: readonly string[]; // paths of generated files
+  readonly notes?: readonly string[]; // what the person should know: engines do not log
+  readonly preserveOutput?: boolean; // content changed on purpose: do not swap the original back
 }
 
 /** Strategy: an engine runs one job. How it runs (spawn / function call) is a tool-internal detail. */
@@ -126,19 +136,29 @@ export interface CliCommand {
 ```
 
 ```ts
-// commands/img/img.schema.ts: config via Zod (type inferred with z.infer)
-export const imgSchema = z
-  .object({
-    input: z.string().min(1),
-    out: z.string().default('optimized'),
-    quality: z.coerce.number().int().min(1).max(100).default(85),
-    avif: z.boolean().default(false),
-    fast: z.boolean().default(false),
-    retina: z.boolean().default(false),
-    webNames: z.boolean().default(false),
-  })
-  .refine((config) => !config.fast || config.avif, { message: 'needs --avif', path: ['fast'] });
-export type ImgConfig = z.infer<typeof imgSchema>;
+// core/tool.factory.ts: the registry keeps each engine with its job
+interface JobOf {
+  sharp: SharpJob;
+  ffmpeg: FfmpegJob;
+  // … one line per engine
+}
+const registry: { [E in Engine]: () => Tool<JobOf[E]> } = {
+  sharp: () => new SharpTool(),
+  ffmpeg: () => new FfmpegTool(),
+  // …
+};
+export const createTool = <E extends Engine>(engine: E): Tool<JobOf[E]> => registry[engine]();
+```
+
+```ts
+// commands/trim/trim.schema.ts: config via Zod (type inferred with z.infer)
+export const trimSchema = z.object({
+  input: inputSchema, // a file, a folder or a glob
+  out: z.string().default('optimized'),
+  threshold: z.coerce.number().min(0).default(120),
+  webNames: z.boolean().default(false),
+});
+export type TrimConfig = z.infer<typeof trimSchema>;
 ```
 
 ## Data flow
@@ -158,7 +178,7 @@ argv → commander → CliCommand.run(raw)
 
 ## Testing strategy
 
-Tests target the **pure logic** (no IO): output naming & retina rules, common base directory, bitrate calculation, size parsing, preset resolution, MP4 atom walking, centre-of-mass maths, poster frame scoring, web names, the AVIF quality table, the icon plate rule, placeholder merging, and Zod schema validation.
+Tests target the **pure logic** (no IO): output naming & retina rules, common base directory, bitrate calculation, size parsing, preset resolution, MP4 atom walking, centre-of-mass maths, poster frame scoring, web names, the AVIF quality table, the icon plate rule, placeholder merging, and Zod schema validation. Types that matter are tested too: the factory test fails in `tsc` when an engine loses its job type.
 
 The atom walker takes a `read(offset, length)` callback instead of a path, so tests feed it an in-memory buffer; the command layer passes a real file handle.
 
