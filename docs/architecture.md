@@ -67,6 +67,7 @@ optikit/
 │       ├── calc-bitrate.ts         #   size + duration → bitrate
 │       ├── naming.ts               #   @1x / @2x suffixes, output paths
 │       ├── next-step.ts            #   the command that fixes each kind of defect, names shell-quoted
+│       ├── svg-drawable.ts         #   what librsvg leaves out of a drawn cover
 │       ├── image-size.ts           #   caps, width ladders, srcset
 │       ├── font-axes.ts            #   variable font axes: reading --pin, what each axis weighs
 │       ├── parse-size.ts           #   "200mb" → bytes

@@ -62,7 +62,7 @@ You don't need it for images that already go through `next/image` or Astro's `<I
 | Images through the image component: WebP, AVIF, sizes, `srcset` | yes | `img` can, but you don't need it here |
 | Images in `public/` and CSS backgrounds | served as they are | `img`: WebP, AVIF, several widths or `@1x/@2x`, a cap on the size |
 | Loading placeholder | Next: a tiny blur for static imports | `placeholder`: an eighth-size image you can still recognise, for any image or video poster |
-| OG image from a photo | Next draws one from JSX code | `og`: crops the photo to 1200×630 |
+| OG image from a photo or an SVG | Next draws one from JSX code | `og`: 1200×630, or the size you name |
 | Favicon set | you supply each file, the framework adds the `<link>` tags | `favicon`: every size, `.ico`, manifest and an opaque iOS icon from one SVG |
 | Video: compress, convert | no | `video compress`, `video convert` |
 | Video that starts before it fully downloads | no | `video faststart` fixes it, `video check` fails the build |
@@ -164,7 +164,7 @@ Put the check into the build:
 | Command | What it does |
 | --- | --- |
 | `img` | PNG and JPG → WebP and AVIF; `--widths` with a ready `srcset`, `@1x` and `@2x`, or `--max` for the longest side |
-| `og` | a 1200×630 share image from a photo |
+| `og` | a 1200×630 share image from a photo or an SVG cover, no browser needed; `--size 1280x640` for GitHub |
 | `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget |
 | `video faststart` | moves the index to the front, no re-encode |
 | `video check` | exit 2 on a clip that isn't faststart, exit 1 when nothing was found |

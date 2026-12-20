@@ -29,10 +29,16 @@ optikit img hero.jpg --widths 800,1600,2400 --avif   # a file per width, and the
 ## `og`: Open Graph preview image
 
 ```bash
-optikit og cover.png            # → cover-og.jpg (1200×630)
+optikit og cover.png                     # → cover-og.jpg (1200×630)
+optikit og cover.svg                     # a drawn cover → cover-og.png
+optikit og cover.svg --size 1280x640     # the size GitHub wants
 ```
 
-- Output: **1200×630 JPEG**, `cover` crop, suffix `-og`. Flags: `--out`, `--quality` (default 80).
+- A photo (PNG, JPG) becomes a **1200×630 JPEG**, `cover` crop, suffix `-og`.
+- **An SVG becomes a PNG**, because JPEG smears the edges of type and flat colour. It is drawn without a browser, at the target size, on white where it is transparent: networks put a transparent preview on a ground of their own.
+- An SVG is taken only when it is named (`cover.svg`, `"covers/*.svg"`). In a folder it is skipped, so the icons beside your photos do not turn into previews.
+- ⚠ for what would come out different from the browser: an image from another file and HTML in `<foreignObject>` are left out, live text is drawn with the fonts of this computer (turn it into paths to be sure). ⚠ also when the crop cuts a drawn cover.
+- Flags: `--size <WxH>` (default `1200x630`), `--quality` (JPEG, default 80), `--out`.
 
 ## `video convert`: any video → web mp4
 

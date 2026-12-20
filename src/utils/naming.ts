@@ -39,7 +39,7 @@ const originalFormat = (ext: string): SharpFormat =>
   ext.toLowerCase() === '.png' ? 'png' : 'jpeg';
 
 /** Output path mirroring the input's location relative to `inputBase` under `outDir`. */
-const outPath = (input: string, fileName: string, opts: ImageNamingOptions): string =>
+const outPath = (input: string, fileName: string, opts: Pick<ImageNamingOptions, 'inputBase' | 'outDir'>): string =>
   join(opts.outDir, relative(opts.inputBase, dirname(input)), fileName);
 
 /** Build one job; `scale` is omitted for full-size outputs. */
@@ -159,31 +159,25 @@ export const buildWidthJobs = (
   );
 };
 
-/** Options for og jobs — a subset of the image options (no retina/avif). */
-export type OgNamingOptions = Pick<ImageNamingOptions, 'inputBase' | 'outDir' | 'quality'>;
-
-const OG_WIDTH = 1200;
-const OG_HEIGHT = 630;
+/** Options for og jobs — a subset of the image options (no retina/avif), and the size to cover. */
+export type OgNamingOptions = Pick<ImageNamingOptions, 'inputBase' | 'outDir' | 'quality'> & { size: Size };
 
 /**
- * Plan og-image jobs: each raster input → a 1200×630 `cover` JPEG named
- * `<name>-og.jpg`, mirroring the input structure under the out dir.
+ * Plan og-image jobs, each a `cover` crop to `opts.size`, mirroring the input structure under the
+ * out dir. A photo becomes `<name>-og.jpg`. A drawn cover (SVG) becomes `<name>-og.png`: JPEG
+ * smears the edges of type and flat colour. It is put on white, because networks show a
+ * transparent preview on a ground of their own, often black.
  */
-export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): SharpJob[] => {
-  const jobs: SharpJob[] = [];
-  for (const input of inputs) {
-    if (!RASTER.test(input)) continue;
+export const buildOgJobs = (inputs: readonly string[], opts: OgNamingOptions): SharpJob[] =>
+  inputs.flatMap((input): SharpJob[] => {
     const stem = basename(input, extname(input));
-    jobs.push({
-      input,
-      output: outPath(input, `${stem}-og.jpg`, opts),
-      format: 'jpeg',
-      quality: opts.quality,
-      resize: { width: OG_WIDTH, height: OG_HEIGHT, fit: 'cover' },
-    });
-  }
-  return jobs;
-};
+    const resize = { ...opts.size, fit: 'cover' } as const;
+    if (RASTER.test(input)) {
+      return [{ input, output: outPath(input, `${stem}-og.jpg`, opts), format: 'jpeg', quality: opts.quality, resize }];
+    }
+    if (extname(input).toLowerCase() !== '.svg') return [];
+    return [{ input, output: outPath(input, `${stem}-og.png`, opts), format: 'png', background: '#ffffff', resize }];
+  });
 
 /**
  * Longest common parent directory of `files` — the base for mirroring the input

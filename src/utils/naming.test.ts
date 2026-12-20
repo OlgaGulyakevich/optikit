@@ -145,7 +145,7 @@ describe('commonBaseDir', () => {
 
 describe('buildOgJobs', () => {
   it('makes a 1200×630 cover JPEG named *-og.jpg', () => {
-    expect(buildOgJobs(['assets/hero.png'], { inputBase: 'assets', outDir: 'og', quality: 80 })).toEqual([
+    expect(buildOgJobs(['assets/hero.png'], { inputBase: 'assets', outDir: 'og', quality: 80, size: { width: 1200, height: 630 } })).toEqual([
       {
         input: 'assets/hero.png',
         output: 'og/hero-og.jpg',
@@ -156,12 +156,17 @@ describe('buildOgJobs', () => {
     ]);
   });
 
-  it('mirrors structure and ignores non-raster inputs', () => {
-    const outputs = buildOgJobs(['pages/blog/post.jpg', 'pages/icon.svg'], {
+  it('mirrors structure, draws an SVG as PNG on white, and ignores the rest', () => {
+    const jobs = buildOgJobs(['pages/blog/post.jpg', 'pages/cover.svg', 'pages/clip.mp4'], {
       inputBase: 'pages',
       outDir: 'og',
       quality: 80,
-    }).map((job) => job.output);
-    expect(outputs).toEqual(['og/blog/post-og.jpg']);
+      size: { width: 1280, height: 640 },
+    });
+    expect(jobs.map(({ output, format, background }) => [output, format, background])).toEqual([
+      ['og/blog/post-og.jpg', 'jpeg', undefined],
+      ['og/cover-og.png', 'png', '#ffffff'],
+    ]);
+    expect(jobs[1]?.resize).toEqual({ width: 1280, height: 640, fit: 'cover' });
   });
 });
