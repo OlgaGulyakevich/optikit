@@ -60,7 +60,7 @@ describe('a file made to hang the tool', () => {
     const svg = `<svg ${NS} role="img" aria-labelledby="${ids}">${'<g id="a"/>'.repeat(12_000)}</svg>`;
     expect(timed(() => checkSvgA11y(svg))).toBeLessThan(LIMIT_MS * 2); // parsing alone takes most of it
   });
-}, 30_000);
+});
 
 describe('the same patterns on real files', () => {
   it('still keep a <title> with CDATA first under the root', () => {

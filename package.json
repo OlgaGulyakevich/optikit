@@ -22,8 +22,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint .",
-    "check:fast": "tsc --noEmit && eslint . && gitleaks detect --redact --no-banner",
+    "lint": "eslint . && oxlint",
+    "check:fast": "tsc --noEmit && npm run lint && gitleaks detect --redact --no-banner",
     "check:full": "npm run check:fast && npm test && npm audit --omit=dev --audit-level=high && npm run build",
     "prepublishOnly": "npm run lint && npm test && npm run build"
   },
@@ -79,8 +79,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@interfere/landmines": "0.4.0",
     "@types/node": "^26.0.0",
     "eslint": "^10.15.0",
+    "oxlint": "1.96.0",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",

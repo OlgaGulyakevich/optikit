@@ -21,7 +21,7 @@ const runHook = (project: string, path: string) =>
 // The hook runs without asking after every write. A binary from the open project must never run
 // (security scan 29.11.2026, F4): PATH can lead into the project, and a Volta shim picks the
 // project's own copy when the project lists optikit as a dependency.
-// Each test starts two node processes; under a full parallel run that can pass the 5 s default.
+// oxlint-disable-next-line landmines/no-flake-masking -- each test starts two node processes; under a full parallel run that can pass the 5 s default
 describe.skipIf(process.platform === 'win32')('plugin hook', { timeout: 30_000 }, () => {
   let root: string;
   let project: string;

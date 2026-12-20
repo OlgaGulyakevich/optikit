@@ -1,15 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { captureOutput } from '../testing/capture-output.js';
 import { assertNoFailures, runBatch } from './batch.js';
 
 const self = (name: string) => name;
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe('runBatch', () => {
   it('reaches every item, even after one fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    captureOutput();
     const done: string[] = [];
 
     const failed = await runBatch(['a', 'b', 'c'], self, async (name) => {
@@ -23,19 +20,19 @@ describe('runBatch', () => {
   });
 
   it('names the item in the error: sharp does not', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { err } = captureOutput();
 
     await runBatch(['photo.png'], self, () => Promise.reject(new Error('unsupported image format')));
 
-    expect(error).toHaveBeenCalledWith('✖ photo.png: unsupported image format');
+    expect(err).toEqual(['✖ photo.png: unsupported image format']);
   });
 
   it('does not name it twice when the message already does', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { err } = captureOutput();
 
     await runBatch(['a.mp4'], self, () => Promise.reject(new Error('a.mp4: no frame could be read.')));
 
-    expect(error).toHaveBeenCalledWith('✖ a.mp4: no frame could be read.');
+    expect(err).toEqual(['✖ a.mp4: no frame could be read.']);
   });
 
   it('counts nothing when all succeed', async () => {

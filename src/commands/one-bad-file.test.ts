@@ -2,8 +2,9 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CliCommand } from '../core/command.js';
+import { captureOutput } from '../testing/capture-output.js';
 import { imgCommand } from './img/img.command.js';
 import { ogCommand } from './og/og.command.js';
 import { trimCommand } from './trim/trim.command.js';
@@ -29,23 +30,18 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe.each<[string, CliCommand]>([
   ['img', imgCommand],
   ['og', ogCommand],
   ['trim', trimCommand],
 ])('%s with one broken file', (name, command) => {
   it('still writes the good file, names the broken one, and fails at the end', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { err } = captureOutput();
     const out = join(root, `out-${name}`);
 
     await expect(command.run({ input, out })).rejects.toThrow('1 of 2 file(s) failed');
 
     expect((await readdir(out)).some((file) => file.startsWith('z-good'))).toBe(true);
-    expect(error.mock.calls.flat().join('\n')).toContain(BROKEN);
+    expect(err.join('\n')).toContain(BROKEN);
   });
 });

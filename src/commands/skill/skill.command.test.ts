@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { captureOutput } from '../../testing/capture-output.js';
 import { THIN_MARK, runSkill } from './skill.command.js';
 
 const SKILLS = join(import.meta.dirname, '..', '..', '..', 'skills');
@@ -12,15 +13,10 @@ let err: string[];
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'optikit-skill-'));
-  out = [];
-  err = [];
-  vi.spyOn(console, 'log').mockImplementation((line: string) => out.push(line));
-  vi.spyOn(console, 'warn').mockImplementation((line: string) => err.push(line));
-  vi.spyOn(console, 'error').mockImplementation((line: string) => err.push(line));
+  ({ out, err } = captureOutput());
 });
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
 });
 

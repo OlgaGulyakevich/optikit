@@ -1,8 +1,8 @@
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { logger } from '../../core/logger.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { captureOutput } from '../../testing/capture-output.js';
 import { fontInfoOf } from '../../tools/font.tool.js';
 import { isItalic, parsePins } from '../../utils/font-axes.js';
 import { fontCommand } from './font.command.js';
@@ -24,19 +24,9 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-const quiet = () => {
-  for (const method of ['info', 'success', 'warn', 'error'] as const) {
-    vi.spyOn(logger, method).mockImplementation(() => undefined);
-  }
-};
-
 describe('font', () => {
   it('writes a woff2 and an @font-face rule named after the family inside the font', async () => {
-    quiet();
+    captureOutput();
     const out = join(root, 'all');
     await fontCommand.run({ input: [input], out });
 
@@ -49,7 +39,7 @@ describe('font', () => {
   });
 
   it('adds the unicode-range of --subset to the rule', async () => {
-    quiet();
+    captureOutput();
     const out = join(root, 'subset');
     await fontCommand.run({ input: [input], out, subset: 'cyrillic' });
 
@@ -57,13 +47,12 @@ describe('font', () => {
   });
 
   it('names a broken file in words, still writes the good one, and fails the run', async () => {
-    quiet();
-    const error = vi.spyOn(logger, 'error');
+    const { err } = captureOutput();
     await writeFile(join(input, 'a-broken.ttf'), 'not a font');
     const out = join(root, 'batch');
 
     await expect(fontCommand.run({ input: [input], out })).rejects.toThrow('1 of 2');
-    expect(error.mock.calls.flat().join('\n')).toContain('not a font file');
+    expect(err.join('\n')).toContain('not a font file');
     expect((await readFile(join(out, 'z-roboto.woff2'))).length).toBeGreaterThan(0);
     await rm(join(input, 'a-broken.ttf'));
   });
@@ -81,7 +70,7 @@ describe('font --pin', () => {
   };
 
   it('fixes one axis, keeps the other, and the file gets lighter', async () => {
-    quiet();
+    captureOutput();
     const whole = await runOn('whole', {});
     const pinned = await runOn('pinned', { pin: 'opsz=32' });
 
@@ -92,7 +81,7 @@ describe('font --pin', () => {
   });
 
   it('writes the one weight into the rule when the weight is fixed', async () => {
-    quiet();
+    captureOutput();
     expect((await runOn('weight', { pin: 'wght=600' })).css).toContain('font-weight: 600;');
   });
 
@@ -107,19 +96,17 @@ describe('font --pin', () => {
   });
 
   it('fails a font that lacks the axis, and writes nothing for it', async () => {
-    quiet();
-    const error = vi.spyOn(logger, 'error');
+    const { err } = captureOutput();
     await expect(runOn('typo', { pin: 'OPSZ=14' })).rejects.toThrow('1 of 1');
-    expect(error.mock.calls.flat().join('\n')).toContain('no axis "OPSZ": this font has opsz, wght');
+    expect(err.join('\n')).toContain('no axis "OPSZ": this font has opsz, wght');
     await expect(readFile(join(root, 'typo-out', 'inter.woff2'))).rejects.toThrow();
   });
 
   it('says that a static font has nothing to fix, and still writes it', async () => {
-    quiet();
-    const warn = vi.spyOn(logger, 'warn');
+    const { err } = captureOutput();
     const out = join(root, 'static-out');
     await fontCommand.run({ input: [join(input, 'z-roboto.ttf')], out, pin: 'wght=400' });
-    expect(warn.mock.calls.flat().join('\n')).toContain('not a variable font');
+    expect(err.join('\n')).toContain('not a variable font');
     expect((await readFile(join(out, 'z-roboto.woff2'))).length).toBeGreaterThan(0);
   });
 

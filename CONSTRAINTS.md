@@ -16,6 +16,7 @@ The quality bar of optikit. Each line is a number and a command, so a machine ch
 | --- | --- | --- | --- |
 | Types | no errors | `tsc --noEmit` | every change |
 | Lint | no errors | `eslint .` | every change |
+| Honest tests | no errors: no mocks of engines, no fixed sleeps, no raised timeout without a reason | `oxlint` with `@interfere/landmines` | every change |
 | Secrets | nothing found | `gitleaks detect --redact --no-banner` | every change |
 | Tests | all green | `npm test` | end of a task |
 | Vulnerabilities in runtime dependencies | no high or critical | `npm audit --omit=dev --audit-level=high` | before a release |

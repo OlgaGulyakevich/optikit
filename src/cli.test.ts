@@ -9,6 +9,7 @@ const CLI = resolve(import.meta.dirname, 'cli.ts');
 // commander prints its own errors, before any optikit code runs, and they echo the arguments: an
 // unquoted `*.png` in a supplied folder turns file names into arguments (security scan
 // 29.11.2026, F10). Its output goes through the same filter as the logger's.
+// oxlint-disable-next-line landmines/no-flake-masking -- each test starts the CLI through tsx: the time is a real start, there is no event to wait for
 describe('commander errors', { timeout: 30_000 }, () => {
   it('reach the terminal without the control characters of an argument', () => {
     const run = spawnSync(process.execPath, ['--import', 'tsx', CLI, 'favicon', 'logo.png', 'x\u001b]0;evil\u0007.png'], {
@@ -33,6 +34,7 @@ describe('commander errors', { timeout: 30_000 }, () => {
 });
 
 // The contract for CI, the plugin hook and agents (OLG-352), the same as motion-debug's.
+// oxlint-disable-next-line landmines/no-flake-masking -- each test starts the CLI four times, which passes the 5 s default on a busy machine
 describe('exit codes of the gates', { timeout: 60_000 }, () => {
   const exitOf = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', CLI, ...args], { encoding: 'utf8' }).status;
   let dir: string;

@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { logger } from '../../core/logger.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { captureOutput } from '../../testing/capture-output.js';
 import { siteCheckCommand, type Defect } from './check.command.js';
 
 /** An MP4 atom: 4-byte size, 4-letter type, zeroed body. */
@@ -31,18 +31,14 @@ afterAll(async () => {
   await rm(site, { recursive: true, force: true });
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 /** Run with --json and return what it printed, parsed. */
 const runJson = async (options: Record<string, unknown> = {}) => {
-  const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  const { out } = captureOutput();
   const outcome = await siteCheckCommand.run({ input: [site], json: true, ...options }).then(
     () => 'passed',
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
-  const report = JSON.parse(String(info.mock.calls[0]?.[0])) as { checked: number; defects: Defect[]; unread: { file: string }[]; next: string[] };
+  const report = JSON.parse(out.join('\n')) as { checked: number; defects: Defect[]; unread: { file: string }[]; next: string[] };
   return { outcome, report };
 };
 
@@ -74,9 +70,9 @@ describe('check', () => {
   });
 
   it('prints lines, not JSON, without --json', async () => {
-    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const { err } = captureOutput();
     await expect(siteCheckCommand.run({ input: [site], skip: 'svg,name,dims' })).rejects.toThrow('1 defect(s)');
-    expect(error).toHaveBeenCalledWith(expect.stringMatching(/hero\.mp4: index \(moov\) at .* waits for the end of the file$/));
+    expect(err).toContainEqual(expect.stringMatching(/hero\.mp4: index \(moov\) at .* waits for the end of the file$/));
   });
 
   // Code review of 0.12.0, finding 3: `..` matched the hidden-folder rule, and so did a folder
@@ -128,7 +124,7 @@ describe('check', () => {
   });
 
   it('fails when it finds nothing to check, so a typo in a build script does not switch it off', async () => {
-    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    captureOutput();
     await expect(siteCheckCommand.run({ input: [join(site, 'missing')] })).rejects.toThrow('nothing was checked');
   });
 });
