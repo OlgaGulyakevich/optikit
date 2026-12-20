@@ -1,7 +1,7 @@
 {
   "name": "optikit",
   "displayName": "optikit",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Skills and a check for the assets frameworks leave to you: video, posters, favicons, SVG, fonts and icons. After the agent writes an SVG, an HTML page or a clip, a hook runs optikit check on it. Needs the optikit CLI installed for the machine (npm i -g @gulyakevich/optikit, or Volta) and, for video, ffmpeg.",
   "author": {
     "name": "Olga Gulyakevich",

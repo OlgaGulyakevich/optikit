@@ -1,11 +1,11 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { describeInput } from '../../core/input.schema.js';
 import type { Command as Program } from 'commander';
 import type { CliCommand } from '../../core/command.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, prepareOutput } from '../../core/file.service.js';
+import { collectNamed, prepareOutput } from '../../core/file.service.js';
 import { imageSize } from '../../tools/sharp.tool.js';
 import { buildOgJobs, commonBaseDir } from '../../utils/naming.js';
 import { drawingWarnings } from '../../utils/svg-drawable.js';
@@ -14,26 +14,8 @@ import { ogSchema } from './og.schema.js';
 
 const SVG = /\.svg$/i;
 
-/** An input that asks for SVGs by its ending: `cover.svg`, `*.svg`, `*.{svg,png}`. A folder named `svg-icons` does not. */
-const ASKS_FOR_SVG = /\.(?:svg|\{(?:[^{}/]*,)?svg(?:,[^{}/]*)?\})$/i;
-
 /** Share of the picture a crop may cut before the person hears about it. */
 const CROP_WORTH_NAMING = 0.01;
-
-/**
- * Photos from anywhere, an SVG only when it is named: as a file, or by a pattern that ends in svg. A
- * folder of photos usually holds icons too, and no one wants a preview of each.
- */
-const collectCovers = async (inputs: readonly string[], outDir: string): Promise<string[]> => {
-  const found = await Promise.all(
-    inputs.map(async (input) => {
-      const files = await collectInputs(input, outDir);
-      const folder = (await stat(input).catch(() => undefined))?.isDirectory() === true;
-      return !folder && ASKS_FOR_SVG.test(input) ? files : files.filter((file) => !SVG.test(file));
-    }),
-  );
-  return [...new Set(found.flat())].sort();
-};
 
 /** Say what will be missing from a drawn cover: what the engine leaves out, and what the crop cuts. */
 const warnAboutDrawing = async (input: string, target: { width: number; height: number }): Promise<void> => {
@@ -69,7 +51,8 @@ export const ogCommand: CliCommand = {
   async run(raw: unknown): Promise<void> {
     const config = ogSchema.parse(raw); // runtime boundary: unknown → OgConfig
 
-    const files = await collectCovers([config.input].flat(), config.out);
+    // A folder of photos usually holds icons too, and no one wants a preview of each.
+    const { files } = await collectNamed([config.input].flat(), config.out, 'svg');
     const base = commonBaseDir(files);
     if (config.webNames) assertNoWebNameCollisions(files, base);
     const jobs = buildOgJobs(files, {

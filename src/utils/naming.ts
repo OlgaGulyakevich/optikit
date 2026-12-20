@@ -22,6 +22,7 @@ export interface ImageNamingOptions {
 }
 
 const RASTER = /\.(png|jpe?g)$/i;
+const WEBP = /\.webp$/i;
 
 /**
  * AVIF effort, 0–9. Measured on sample photos against sharp's default 4: 6 is 2–3%
@@ -62,7 +63,7 @@ const makeJob = (
 /**
  * Full retina pack for a `@2x` source with bare name `core`: the original format
  * at @1x (half) and @2x (full), WebP at both densities, and AVIF at both when
- * `opts.avif`. Only downscales — never upscales.
+ * `opts.avif`. Only downscales — never upscales. For a WebP source the original format is WebP.
  */
 const retinaPack = (
   input: string,
@@ -71,9 +72,11 @@ const retinaPack = (
   opts: ImageNamingOptions,
 ): SharpJob[] => {
   const orig = originalFormat(ext);
+  const originals = WEBP.test(ext)
+    ? []
+    : [makeJob(input, `${core}@1x${ext}`, orig, opts, 0.5), makeJob(input, `${core}@2x${ext}`, orig, opts)];
   const jobs: SharpJob[] = [
-    makeJob(input, `${core}@1x${ext}`, orig, opts, 0.5),
-    makeJob(input, `${core}@2x${ext}`, orig, opts),
+    ...originals,
     makeJob(input, `${core}@1x.webp`, 'webp', opts, 0.5),
     makeJob(input, `${core}@2x.webp`, 'webp', opts),
   ];
@@ -102,7 +105,8 @@ const webpPack = (input: string, name: string, opts: ImageNamingOptions): SharpJ
  * - `*@1x` with a `@2x` sibling → skipped (the sibling already emits it)
  * - `*@1x` without a sibling → WebP (+AVIF) at its size
  * - plain file → WebP (+AVIF); with `retina`, treated as `@2x` (full pack)
- * - non-raster inputs are ignored
+ * - a WebP → the same, when the caller passes one (see `preferOriginals`)
+ * - other inputs are ignored
  */
 export const buildImageJobs = (
   inputs: readonly string[],
@@ -112,7 +116,7 @@ export const buildImageJobs = (
   const jobs: SharpJob[] = [];
 
   for (const input of inputs) {
-    if (!RASTER.test(input)) continue;
+    if (!RASTER.test(input) && !WEBP.test(input)) continue;
 
     const ext = extname(input);
     const stem = basename(input, ext);
@@ -168,6 +172,23 @@ export const pickForWidths = (
 
 /** Name of a photo's files at several widths, before the width: the density leaves it. */
 export const widthStem = (input: string): string => basename(input, extname(input)).replace(/@[12]x$/, '');
+
+/**
+ * Drop each WebP that has a PNG or JPG of the same name in its folder, whatever the density: the WebP
+ * was made from it, so the copies should be too.
+ */
+export const preferOriginals = (
+  inputs: readonly string[],
+): { files: string[]; skipped: { file: string; original: string }[] } => {
+  const key = (input: string) => join(dirname(input), widthStem(input));
+  const originals = new Map(inputs.filter((input) => RASTER.test(input)).map((input) => [key(input), input]));
+  const skipped = inputs.flatMap((file) => {
+    const original = WEBP.test(file) ? originals.get(key(file)) : undefined;
+    return original === undefined ? [] : [{ file, original }];
+  });
+  const dropped = new Set(skipped.map(({ file }) => file));
+  return { files: inputs.filter((input) => !dropped.has(input)), skipped };
+};
 
 /**
  * Plan one photo at several widths: `photo-800.webp`, `photo-1600.webp`, and AVIF beside each when

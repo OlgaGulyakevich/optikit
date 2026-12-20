@@ -5,12 +5,22 @@ import type { CliCommand } from '../../core/command.js';
 import { createTool } from '../../core/tool.factory.js';
 import { assertNoFailures, runBatch } from '../../core/batch.js';
 import { logger } from '../../core/logger.js';
-import { collectInputs, prepareOutput, keepSmaller } from '../../core/file.service.js';
-import { imageSize, type SharpFormat, type SharpJob } from '../../tools/sharp.tool.js';
+import { collectNamed, prepareOutput, keepSmaller } from '../../core/file.service.js';
+import { imageSize, isAnimated, type SharpFormat, type SharpJob } from '../../tools/sharp.tool.js';
 import { srcsetOf } from '../../utils/image-size.js';
-import { buildImageJobs, buildWidthJobs, commonBaseDir, pickForWidths, toPosixPath, widthStem } from '../../utils/naming.js';
+import {
+  buildImageJobs,
+  buildWidthJobs,
+  commonBaseDir,
+  pickForWidths,
+  preferOriginals,
+  toPosixPath,
+  widthStem,
+} from '../../utils/naming.js';
 import { WEB_NAMES_OPTION, assertNoWebNameCollisions, outputPath } from '../../utils/web-name.js';
 import { imgSchema } from './img.schema.js';
+
+const WEBP = /\.webp$/i;
 
 /** `img` — optimize raster images to WebP, applying the @1x/@2x retina rules. */
 export const imgCommand: CliCommand = {
@@ -36,8 +46,14 @@ export const imgCommand: CliCommand = {
   async run(raw: unknown): Promise<void> {
     const config = imgSchema.parse(raw); // runtime boundary: unknown → ImgConfig
 
-    const files = await collectInputs(config.input, config.out);
-    const base = commonBaseDir(files);
+    // A WebP is a source only when it is named and a size is given: a folder often holds the results
+    // of an earlier run, and encoding a WebP again at its own size only costs quality.
+    const { files: found, leftOut } = await collectNamed([config.input].flat(), config.out, 'webp');
+    const sized = config.max !== undefined || config.widths !== undefined;
+    const unsized = sized ? [] : found.filter((file) => WEBP.test(file));
+    const { files, skipped: copies } = preferOriginals(sized ? found : found.filter((file) => !WEBP.test(file)));
+
+    const base = commonBaseDir([...found, ...leftOut]); // every file counts, so the folders under --out stay the same
     if (config.webNames) assertNoWebNameCollisions(files, base);
     const naming = {
       inputBase: base,
@@ -50,10 +66,18 @@ export const imgCommand: CliCommand = {
     };
     const planned = buildImageJobs(files, naming);
 
+    const needSize =
+      `${unsized.length} WebP left as is: img makes smaller copies of a WebP, so add --widths 800,1600 or --max 2400. ` +
+      'At its own size it would only lose quality.';
     if (planned.length === 0) {
-      logger.warn(`No images found for "${describeInput(config.input)}".`);
+      if (unsized.length > 0) throw new Error(needSize);
+      const hint =
+        leftOut.length === 0 ? '' : ` It holds ${leftOut.length} WebP: to make smaller copies, name them ("photos/*.webp") and add --widths or --max.`;
+      logger.warn(`No images found for "${describeInput(config.input)}".${hint}`);
       return;
     }
+    if (unsized.length > 0) logger.warn(needSize);
+    copies.forEach(({ file, original }) => logger.info(`${file}: skipped, ${original} is the original of the same picture.`));
 
     const tool = createTool('sharp');
     let written = 0;
@@ -79,6 +103,9 @@ export const imgCommand: CliCommand = {
     const { sources, skipped } = config.widths === undefined ? { sources: all, skipped: [] } : pickForWidths(all, nameOf);
     skipped.forEach(({ file, larger }) => logger.info(`${file}: skipped, ${larger} is the larger copy of the same picture.`));
     const failed = await runBatch(sources, (source) => source, async (source) => {
+      if (WEBP.test(source) && (await isAnimated(source))) {
+        throw new Error('an animated WebP: img would keep only its first frame, so it was not written');
+      }
       if (config.widths === undefined) {
         for (const job of planned.filter(({ input }) => input === source)) await write(job);
         return;

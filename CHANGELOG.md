@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (while on `0.x`, a change to existing behaviour bumps the minor).
 
+## [0.14.0] - 2026-12-20
+
+### Added
+
+- `img` takes a WebP as a source when it is named and a size is given: `optikit img "photos/*.webp" --widths 800,1600`. Before, a library of WebP masters got "No images found". Copies made from a WebP master instead of the JPG were up to 0.026 lower in SSIM on six photos; by eye, the grain is a little softer. A PNG or JPG of the same name is used in its place, and a folder is read as before, without its WebP.
+- A WebP that is already small enough is copied byte for byte: a second pass at the same size only costs quality. One that carries EXIF, XMP or IPTC data is encoded again, so the place a photo was taken is not published.
+
+### Changed
+
+- `img photo.webp` with no size ends with exit 1 and says to add `--widths` or `--max`. It was a warning, "No images found", and exit 0.
+
 ## [0.13.0] - 2026-12-20
 
 ### Added

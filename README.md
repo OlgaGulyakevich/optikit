@@ -163,7 +163,7 @@ Put the check into the build:
 
 | Command | What it does |
 | --- | --- |
-| `img` | PNG and JPG → WebP and AVIF; `--widths` with a ready `srcset`, `@1x` and `@2x`, or `--max` for the longest side |
+| `img` | PNG and JPG → WebP and AVIF, or smaller copies of a WebP; `--widths` with a ready `srcset`, `@1x` and `@2x`, or `--max` for the longest side |
 | `og` | a 1200×630 share image from a photo or an SVG cover, no browser needed; `--size 1280x640` for GitHub |
 | `video compress`, `video convert` | web mp4 from any video or a GIF, always faststart; `--max 8mb` for a size budget, `--av1` for a second, lighter file |
 | `video faststart` | moves the index to the front, no re-encode |
