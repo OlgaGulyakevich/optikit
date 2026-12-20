@@ -12,6 +12,7 @@ optikit img hero@2x.png --avif        # also emit AVIF variants
 optikit img photo.png --retina        # treat a plain image as @2x
 optikit img ./camera --max 2400       # longest side at most 2400 px
 optikit img hero.jpg --widths 800,1600,2400 --avif   # a file per width, and the srcset
+optikit img "photos/*.webp" --widths 800,1600        # smaller copies of WebP masters
 ```
 
 - Default output: **WebP** (quality 85); `--avif` adds AVIF alongside.
@@ -22,6 +23,7 @@ optikit img hero.jpg --widths 800,1600,2400 --avif   # a file per width, and the
 - **`--max <px>` caps the longest side**, so a 6720 px camera photo does not ship at 6720 px. A smaller image is not enlarged. With `--retina` it is the size of `@2x`, and `@1x` is half of it.
 - **`--widths <list>` writes a file per width** (`hero-800.webp`, `hero-1600.webp`) and prints the `srcset` for each format. Widths above the source are not made by enlarging: the source width takes their place. Of `hero.png` and `hero@2x.png` only the larger is taken, since the width replaces the density in the name. It does not go together with `--retina` or `--max`, which set the size another way.
 - **Which of the two:** a picture whose width follows the screen (a hero, a photo in an article) wants `--widths`; one that has the same size everywhere (an avatar, a logo) wants `--retina`. With `1x, 2x` the browser looks only at how sharp the screen is, so every phone takes the large file. Measured on one photo shown across a 390 px phone with a 3x screen: 330 KB of AVIF with `@1x/@2x`, 67 KB with `--widths 800,1600,2400` (Chrome 159; Safari 26.6 chooses the same way).
+- **A WebP is a source when it is named and a size is given** (`--widths` or `--max`). In a folder it is skipped, because it is usually the result of an earlier run. A PNG or JPG of the same name is used in its place: that is the original. A WebP already small enough is copied as it is, unless it carries EXIF, XMP or IPTC data, which is never published. An animated WebP is refused, since only its first frame would be left. When you still have the JPG, start from it: on six photos the copies made from a WebP master were up to 0.026 lower in SSIM.
 - **`--quality` means one look across formats.** WebP and AVIF only share their numbers: at 85, AVIF came out up to 2.7x heavier than WebP on the samples. So the number is translated: 85 becomes AVIF quality 55, which looks the same and is about 30–45% lighter than the WebP next to it. The table comes from an SSIM match on sample photos, checked by eye.
 - **AVIF effort is 6 of 9**, the knee of the curve: 2–3% lighter on photos than sharp's default 4, while 7 and 9 add almost nothing for far more time. `--fast` keeps 4, for about half the run time.
 - Flags: `--out <dir>`, `--quality <1–100>`, `--avif`, `--fast`, `--retina`, `--max <px>`, `--widths <list>`.
